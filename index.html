@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="循環播放器" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>本機影片循環播放器 v2</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding-bottom: 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+
+    header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; color: #f8fafc; }
+    .brand p { margin: 0; font-size: 12px; color: #94a3b8; }
+
+    .badge-count {
+      font-size: 12px;
+      font-weight: 600;
+      background: #1e3a8a;
+      color: #bfdbfe;
+      border: 1px solid #3b82f6;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 18px 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    /* 選檔按鈕區 */
+    .picker-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+      padding: 11px 16px;
+      font-size: 14px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-subtle {
+      background: #334155;
+      color: #e2e8f0;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+    .btn-subtle:hover { background: #475569; }
+
+    /* 影片播放器 */
+    .player-wrap {
+      background: #020617;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .hold-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      border: 1px solid #475569;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .player-wrap.cinema-mode {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      border-radius: 0;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #000000;
+    }
+    .player-wrap.cinema-mode video {
+      max-height: calc(100vh - 56px);
+      height: calc(100vh - 56px);
+      object-fit: contain;
+    }
+    .gesture-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 48px;
+      z-index: 5;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .custom-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border-top: 1px solid #334155;
+      position: relative;
+      z-index: 6;
+    }
+    .ctrl-btn {
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ctrl-btn:hover { background: #334155; }
+    .seek-bar {
+      flex: 1;
+      accent-color: #3b82f6;
+      cursor: pointer;
+      min-width: 60px;
+    }
+    .time-label {
+      font-size: 11px;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    video {
+      width: 100%;
+      max-height: 420px;
+      display: block;
+      background: #000000;
+    }
+    .player-empty {
+      padding: 48px 16px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+    .player-empty .big-icon { font-size: 36px; margin-bottom: 8px; }
+
+    .now-playing {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .now-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      word-break: break-word;
+      flex: 1;
+      min-width: 160px;
+    }
+    .now-index {
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    /* 播放模式與控制列 */
+    .controls-bar {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mode-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mode-btn {
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    .nav-group {
+      display: flex;
+      gap: 8px;
+    }
+    .extra-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .select-dark {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .track-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .move-btn {
+      border: none;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .move-btn:hover { background: #334155; color: #ffffff; }
+
+    /* 播放清單 */
+    .list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .list-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .playlist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .track-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .track-item:hover { border-color: #64748b; }
+    .track-item.active {
+      border-color: #3b82f6;
+      background: #172554;
+    }
+    .track-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .track-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      width: 24px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .track-item.active .track-num { color: #60a5fa; }
+    .track-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .track-size {
+      font-size: 11px;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .remove-btn {
+      border: none;
+      background: #334155;
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover { background: #be123c; color: #ffffff; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.35);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🎬</div>
+        <div>
+          <h1>本機影片循環播放器</h1>
+          <p>v2 完整版・倍速／定時／長按暫停</p>
+        </div>
+      </div>
+      <div id="countBadge" class="badge-count">0 支影片</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 選取影片區 -->
+    <section class="card">
+      <input type="file" id="videoInput" accept="video/*" multiple class="hidden" />
+      <div class="picker-row">
+        <button type="button" id="pickVideosBtn" class="btn btn-primary">
+          📂 選擇影片（可一次多選）
+        </button>
+        <button type="button" id="clearListBtn" class="btn btn-subtle">
+          清空清單
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 影片播放器與模式切換 -->
+    <section class="card">
+      <div id="playerWrap" class="player-wrap">
+        <div id="holdBadge" class="hold-badge hidden">⏸ 按住暫停中（放開繼續）</div>
+        <div id="gestureLayer" class="gesture-layer hidden"></div>
+        <video id="videoPlayer" playsinline webkit-playsinline class="hidden"></video>
+        <div id="customControls" class="custom-controls hidden">
+          <button type="button" id="playPauseBtn" class="ctrl-btn" title="播放/暫停">▶</button>
+          <input type="range" id="seekBar" class="seek-bar" min="0" max="100" step="0.1" value="0" />
+          <span id="timeLabel" class="time-label">0:00 / 0:00</span>
+          <button type="button" id="muteBtn" class="ctrl-btn" title="靜音">🔊</button>
+          <button type="button" id="cinemaBtn" class="ctrl-btn" title="滿版全螢幕">⛶</button>
+        </div>
+        <div id="playerEmpty" class="player-empty">
+          <div class="big-icon">🎞️</div>
+          <p style="margin:0;">點上方「選擇影片」從手機「檔案」或「相簿」多選影片</p>
+          <p style="margin:6px 0 0; font-size:12px; color:#64748b;">直接播放原檔，不複製不佔空間</p>
+        </div>
+      </div>
+
+      <div class="now-playing">
+        <div id="nowTitle" class="now-title">尚未載入影片</div>
+        <div id="nowIndex" class="now-index">0 / 0</div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="mode-group">
+          <button type="button" id="modeListLoop" class="mode-btn active">🔁 清單循環</button>
+          <button type="button" id="modeShuffle" class="mode-btn">🔀 隨機播放</button>
+          <button type="button" id="modeSingleLoop" class="mode-btn">🔂 單支循環</button>
+        </div>
+        <div class="nav-group">
+          <button type="button" id="prevBtn" class="btn btn-subtle">⏮ 上一支</button>
+          <button type="button" id="nextBtn" class="btn btn-subtle">⏭ 下一支</button>
+        </div>
+      </div>
+
+      <div class="extra-bar">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span>⚡ 倍速</span>
+          <select id="speedSelect" class="select-dark">
+            <option value="0.5">0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span>⏱ 睡眠定時</span>
+          <select id="sleepSelect" class="select-dark">
+            <option value="0" selected>關閉</option>
+            <option value="10">10 分鐘</option>
+            <option value="20">20 分鐘</option>
+            <option value="30">30 分鐘</option>
+            <option value="60">60 分鐘</option>
+          </select>
+          <span id="sleepCountdown" class="hidden" style="color:#60a5fa; font-weight:700;"></span>
+        </div>
+      </div>
+      <p style="margin:8px 0 0; font-size:11px; color:#64748b;">💡 提示：手指按住影片畫面上方即可暫停，放開自動繼續播放</p>
+    </section>
+
+    <!-- 3. 播放清單 -->
+    <section class="card">
+      <div class="list-head">
+        <h2>播放清單</h2>
+        <span style="font-size:12px; color:#94a3b8;">點擊任一項目立即播放</span>
+      </div>
+      <div id="playlistEl" class="playlist">
+        <div style="text-align:center; padding:20px; color:#64748b; font-size:13px;">
+          目前清單是空的，先選幾支影片加入吧！
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const videoInput = document.getElementById("videoInput");
+    const videoPlayer = document.getElementById("videoPlayer");
+    const playerWrap = document.getElementById("playerWrap");
+    const playerEmpty = document.getElementById("playerEmpty");
+    const gestureLayer = document.getElementById("gestureLayer");
+    const customControls = document.getElementById("customControls");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const seekBar = document.getElementById("seekBar");
+    const timeLabel = document.getElementById("timeLabel");
+    const muteBtn = document.getElementById("muteBtn");
+    const cinemaBtn = document.getElementById("cinemaBtn");
+    const nowTitle = document.getElementById("nowTitle");
+    const nowIndex = document.getElementById("nowIndex");
+    const countBadge = document.getElementById("countBadge");
+    const playlistEl = document.getElementById("playlistEl");
+
+    const modeListLoop = document.getElementById("modeListLoop");
+    const modeShuffle = document.getElementById("modeShuffle");
+    const modeSingleLoop = document.getElementById("modeSingleLoop");
+
+    let tracks = []; // { id, name, sizeLabel, url }
+    let currentIndex = -1;
+    let playMode = "listLoop"; // "listLoop" | "shuffle" | "singleLoop"
+    let currentSpeed = 1;
+    let sleepRemainingSec = 0;
+    let sleepInterval = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return "";
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+    }
+
+    function updateModeButtons() {
+      modeListLoop.className = playMode === "listLoop" ? "mode-btn active" : "mode-btn";
+      modeShuffle.className = playMode === "shuffle" ? "mode-btn active" : "mode-btn";
+      modeSingleLoop.className = playMode === "singleLoop" ? "mode-btn active" : "mode-btn";
+    }
+
+    function renderPlaylist() {
+      countBadge.textContent = `${tracks.length} 支影片`;
+
+      if (tracks.length === 0) {
+        nowTitle.textContent = "尚未載入影片";
+        nowIndex.textContent = "0 / 0";
+        videoPlayer.classList.add("hidden");
+        gestureLayer.classList.add("hidden");
+        customControls.classList.add("hidden");
+        playerWrap.classList.remove("cinema-mode");
+        cinemaBtn.textContent = "⛶";
+        playerEmpty.classList.remove("hidden");
+        playlistEl.innerHTML = `
+          <div style="text-align:center; padding:20px; color:#64748b; font-size:13px;">
+            目前清單是空的，先選幾支影片加入吧！
+          </div>
+        `;
+        return;
+      }
+
+      if (currentIndex >= 0 && tracks[currentIndex]) {
+        nowTitle.textContent = tracks[currentIndex].name;
+        nowIndex.textContent = `${currentIndex + 1} / ${tracks.length}`;
+      }
+
+      playlistEl.innerHTML = tracks
+        .map((t, idx) => {
+          const isActive = idx === currentIndex;
+          return `
+            <div class="track-item ${isActive ? "active" : ""}" data-idx="${idx}">
+              <div class="track-left">
+                <span class="track-num">${isActive ? "▶" : idx + 1}</span>
+                <span class="track-name">${escapeHtml(t.name)}</span>
+                <span class="track-size">${escapeHtml(t.sizeLabel)}</span>
+              </div>
+              <div class="track-actions">
+                <button type="button" class="move-btn" data-move="up" data-idx="${idx}" title="上移">↑</button>
+                <button type="button" class="move-btn" data-move="down" data-idx="${idx}" title="下移">↓</button>
+                <button type="button" class="remove-btn" data-remove-idx="${idx}">移除</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function playTrackAt(idx, autoPlay = true) {
+      if (tracks.length === 0) return;
+      if (idx < 0 || idx >= tracks.length) idx = 0;
+      currentIndex = idx;
+      const track = tracks[currentIndex];
+
+      playerEmpty.classList.add("hidden");
+      videoPlayer.classList.remove("hidden");
+      gestureLayer.classList.remove("hidden");
+      customControls.classList.remove("hidden");
+      videoPlayer.src = track.url;
+      videoPlayer.load();
+      videoPlayer.playbackRate = currentSpeed;
+      if (autoPlay) {
+        videoPlayer.play().catch(() => {});
+      }
+      renderPlaylist();
+    }
+
+    function pickNextIndex() {
+      if (tracks.length === 0) return -1;
+      if (tracks.length === 1) return 0;
+
+      if (playMode === "singleLoop") {
+        return currentIndex;
+      }
+      if (playMode === "shuffle") {
+        let next = currentIndex;
+        while (next === currentIndex) {
+          next = Math.floor(Math.random() * tracks.length);
+        }
+        return next;
+      }
+      return (currentIndex + 1) % tracks.length;
+    }
+
+    function pickPrevIndex() {
+      if (tracks.length === 0) return -1;
+      if (tracks.length === 1) return 0;
+      if (playMode === "shuffle") {
+        let prev = currentIndex;
+        while (prev === currentIndex) {
+          prev = Math.floor(Math.random() * tracks.length);
+        }
+        return prev;
+      }
+      return (currentIndex - 1 + tracks.length) % tracks.length;
+    }
+
+    // 選取影片（支援累積加入，直接建立暫存播放連結不複製檔案）
+    document.getElementById("pickVideosBtn").addEventListener("click", () => {
+      videoInput.click();
+    });
+
+    videoInput.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const wasEmpty = tracks.length === 0;
+      const firstNewIndex = tracks.length;
+
+      for (const f of files) {
+        tracks.push({
+          id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          name: f.name,
+          sizeLabel: formatSize(f.size),
+          url: URL.createObjectURL(f)
+        });
+      }
+
+      videoInput.value = "";
+      showToast(`已加入 ${files.length} 支影片`);
+      if (wasEmpty) {
+        playTrackAt(firstNewIndex, true);
+      } else {
+        renderPlaylist();
+      }
+    });
+
+    // 清空清單並釋放記憶體
+    document.getElementById("clearListBtn").addEventListener("click", () => {
+      if (tracks.length === 0) return;
+      videoPlayer.pause();
+      videoPlayer.removeAttribute("src");
+      videoPlayer.load();
+      for (const t of tracks) {
+        URL.revokeObjectURL(t.url);
+      }
+      tracks = [];
+      currentIndex = -1;
+      renderPlaylist();
+      showToast("已清空播放清單");
+    });
+
+    // 播放結束自動接下一支
+    videoPlayer.addEventListener("ended", () => {
+      const next = pickNextIndex();
+      if (next >= 0) {
+        playTrackAt(next, true);
+      }
+    });
+
+    // 模式切換
+    modeListLoop.addEventListener("click", () => {
+      playMode = "listLoop";
+      updateModeButtons();
+      showToast("切換為：清單循環");
+    });
+    modeShuffle.addEventListener("click", () => {
+      playMode = "shuffle";
+      updateModeButtons();
+      showToast("切換為：隨機播放");
+    });
+    modeSingleLoop.addEventListener("click", () => {
+      playMode = "singleLoop";
+      updateModeButtons();
+      showToast("切換為：單支循環");
+    });
+
+    // 上一支 / 下一支
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (tracks.length === 0) return;
+      playTrackAt(pickPrevIndex(), true);
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (tracks.length === 0) return;
+      if (playMode === "singleLoop") {
+        playTrackAt((currentIndex + 1) % tracks.length, true);
+      } else {
+        playTrackAt(pickNextIndex(), true);
+      }
+    });
+
+    // 上移 / 下移清單順序 + 點擊播放或移除
+    playlistEl.addEventListener("click", (e) => {
+      const moveBtn = e.target.closest("button[data-move]");
+      if (moveBtn) {
+        e.stopPropagation();
+        const dir = moveBtn.getAttribute("data-move");
+        const idx = Number(moveBtn.getAttribute("data-idx"));
+        const targetIdx = dir === "up" ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= tracks.length) return;
+
+        const temp = tracks[idx];
+        tracks[idx] = tracks[targetIdx];
+        tracks[targetIdx] = temp;
+
+        if (currentIndex === idx) currentIndex = targetIdx;
+        else if (currentIndex === targetIdx) currentIndex = idx;
+
+        renderPlaylist();
+        return;
+      }
+
+      const removeBtn = e.target.closest("button[data-remove-idx]");
+      if (removeBtn) {
+        e.stopPropagation();
+        const rIdx = Number(removeBtn.getAttribute("data-remove-idx"));
+        const removed = tracks[rIdx];
+        if (!removed) return;
+        URL.revokeObjectURL(removed.url);
+        tracks.splice(rIdx, 1);
+
+        if (tracks.length === 0) {
+          videoPlayer.pause();
+          videoPlayer.removeAttribute("src");
+          videoPlayer.load();
+          currentIndex = -1;
+        } else if (rIdx === currentIndex) {
+          playTrackAt(rIdx >= tracks.length ? 0 : rIdx, true);
+        } else if (rIdx < currentIndex) {
+          currentIndex -= 1;
+        }
+        renderPlaylist();
+        return;
+      }
+
+      const itemEl = e.target.closest(".track-item[data-idx]");
+      if (itemEl) {
+        playTrackAt(Number(itemEl.getAttribute("data-idx")), true);
+      }
+    });
+
+    // 播放倍速切換
+    document.getElementById("speedSelect").addEventListener("change", (e) => {
+      currentSpeed = Number(e.target.value) || 1;
+      videoPlayer.playbackRate = currentSpeed;
+      showToast(`播放倍速：${currentSpeed}x`);
+    });
+
+    // 睡眠定時停止
+    const sleepSelect = document.getElementById("sleepSelect");
+    const sleepCountdown = document.getElementById("sleepCountdown");
+
+    function updateSleepLabel() {
+      if (sleepRemainingSec <= 0) {
+        sleepCountdown.classList.add("hidden");
+        return;
+      }
+      const mm = String(Math.floor(sleepRemainingSec / 60)).padStart(2, "0");
+      const ss = String(sleepRemainingSec % 60).padStart(2, "0");
+      sleepCountdown.textContent = `剩 ${mm}:${ss}`;
+      sleepCountdown.classList.remove("hidden");
+    }
+
+    sleepSelect.addEventListener("change", (e) => {
+      const mins = Number(e.target.value) || 0;
+      clearInterval(sleepInterval);
+      if (mins <= 0) {
+        sleepRemainingSec = 0;
+        updateSleepLabel();
+        showToast("已關閉睡眠定時");
+        return;
+      }
+      sleepRemainingSec = mins * 60;
+      updateSleepLabel();
+      showToast(`將於 ${mins} 分鐘後自動暫停`);
+      sleepInterval = setInterval(() => {
+        sleepRemainingSec -= 1;
+        updateSleepLabel();
+        if (sleepRemainingSec <= 0) {
+          clearInterval(sleepInterval);
+          sleepSelect.value = "0";
+          videoPlayer.pause();
+          showToast("睡眠定時已到，已暫停播放");
+        }
+      }, 1000);
+    });
+
+    // 像 IG 一樣：透過上方透明手勢層，手指按住影片畫面暫停，放開自動繼續
+    const holdBadge = document.getElementById("holdBadge");
+    let holdTimer = null;
+    let isHoldingPause = false;
+    let wasPlayingBeforeHold = false;
+    let pointerDownActive = false;
+
+    gestureLayer.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    gestureLayer.addEventListener("pointerdown", (e) => {
+      if (tracks.length === 0 || videoPlayer.classList.contains("hidden")) return;
+      e.preventDefault();
+      pointerDownActive = true;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (pointerDownActive && !videoPlayer.paused) {
+          wasPlayingBeforeHold = true;
+          isHoldingPause = true;
+          videoPlayer.pause();
+          holdBadge.classList.remove("hidden");
+        }
+      }, 120);
+    });
+
+    function releaseGesture(isTapAllowed) {
+      if (!pointerDownActive) return;
+      pointerDownActive = false;
+      clearTimeout(holdTimer);
+      if (isHoldingPause) {
+        isHoldingPause = false;
+        holdBadge.classList.add("hidden");
+        if (wasPlayingBeforeHold) {
+          wasPlayingBeforeHold = false;
+          videoPlayer.play().catch(() => {});
+        }
+      } else if (isTapAllowed) {
+        if (videoPlayer.paused) videoPlayer.play().catch(() => {});
+        else videoPlayer.pause();
+      }
+    }
+
+    gestureLayer.addEventListener("pointerup", () => releaseGesture(true));
+    gestureLayer.addEventListener("pointercancel", () => releaseGesture(false));
+    gestureLayer.addEventListener("pointerleave", () => releaseGesture(false));
+
+    // 自訂控制列（取代系統全螢幕，確保長按暫停在滿版模式下也能運作）
+    function formatSec(sec) {
+      if (!sec || isNaN(sec)) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    videoPlayer.addEventListener("play", () => { playPauseBtn.textContent = "⏸"; });
+    videoPlayer.addEventListener("pause", () => { playPauseBtn.textContent = "▶"; });
+    videoPlayer.addEventListener("timeupdate", () => {
+      const dur = videoPlayer.duration || 0;
+      const cur = videoPlayer.currentTime || 0;
+      if (dur > 0) seekBar.value = String((cur / dur) * 100);
+      timeLabel.textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
+    });
+    videoPlayer.addEventListener("loadedmetadata", () => {
+      timeLabel.textContent = `0:00 / ${formatSec(videoPlayer.duration || 0)}`;
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      if (videoPlayer.paused) videoPlayer.play().catch(() => {});
+      else videoPlayer.pause();
+    });
+
+    seekBar.addEventListener("input", () => {
+      const dur = videoPlayer.duration || 0;
+      if (dur > 0) videoPlayer.currentTime = (Number(seekBar.value) / 100) * dur;
+    });
+
+    muteBtn.addEventListener("click", () => {
+      videoPlayer.muted = !videoPlayer.muted;
+      muteBtn.textContent = videoPlayer.muted ? "🔇" : "🔊";
+    });
+
+    cinemaBtn.addEventListener("click", () => {
+      const isCinema = playerWrap.classList.toggle("cinema-mode");
+      cinemaBtn.textContent = isCinema ? "✕" : "⛶";
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    renderPlaylist();
+  </script>
+</body>
+</html>
