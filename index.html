@@ -422,27 +422,58 @@
     }
     .cube-canvas {
       width: 100%;
-      max-width: 260px;
-      height: 240px;
+      max-width: 240px;
+      height: 210px;
       margin: 0 auto;
       display: block;
       touch-action: none;
       cursor: grab;
     }
     .cube-canvas:active { cursor: grabbing; }
-    .cube-btn-grid {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
+    .cube-pad-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pad-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
       gap: 6px;
     }
-    .cube-move-btn {
+    .pad-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      text-align: left;
+      padding-left: 2px;
+    }
+    .pad-cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .move-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: #1e293b;
+      padding: 3px;
+      border-radius: 10px;
       border: 1px solid #334155;
-      background: #0f172a;
-      color: #e2e8f0;
+    }
+    .cube-move-btn {
+      width: 100%;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
       font-size: 13px;
       font-weight: 700;
-      padding: 8px 0;
-      border-radius: 9px;
+      padding: 7px 4px;
+      border-radius: 8px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -627,19 +658,60 @@
 
       <canvas id="cubeCanvas" class="cube-canvas" width="280" height="260"></canvas>
 
-      <div id="cubeBtnGrid" class="cube-btn-grid">
-        <button type="button" class="cube-move-btn" data-move="U">U</button>
-        <button type="button" class="cube-move-btn" data-move="U'">U'</button>
-        <button type="button" class="cube-move-btn" data-move="R">R</button>
-        <button type="button" class="cube-move-btn" data-move="R'">R'</button>
-        <button type="button" class="cube-move-btn" data-move="F">F</button>
-        <button type="button" class="cube-move-btn" data-move="F'">F'</button>
-        <button type="button" class="cube-move-btn" data-move="L">L</button>
-        <button type="button" class="cube-move-btn" data-move="L'">L'</button>
-        <button type="button" class="cube-move-btn" data-move="D">D</button>
-        <button type="button" class="cube-move-btn" data-move="D'">D'</button>
-        <button type="button" class="cube-move-btn" data-move="B">B</button>
-        <button type="button" class="cube-move-btn" data-move="B'">B'</button>
+      <div id="cubeBtnGrid" class="cube-pad-groups">
+        <div class="pad-box">
+          <div class="pad-group-title">常用面（上 U・右 R・前 F）</div>
+          <div class="pad-cols-3">
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="U">U</button>
+              <button type="button" class="cube-move-btn" data-move="U'">U'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="R">R</button>
+              <button type="button" class="cube-move-btn" data-move="R'">R'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="F">F</button>
+              <button type="button" class="cube-move-btn" data-move="F'">F'</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pad-box">
+          <div class="pad-group-title">對側面（左 L・下 D・後 B）</div>
+          <div class="pad-cols-3">
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="L">L</button>
+              <button type="button" class="cube-move-btn" data-move="L'">L'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="D">D</button>
+              <button type="button" class="cube-move-btn" data-move="D'">D'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="B">B</button>
+              <button type="button" class="cube-move-btn" data-move="B'">B'</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pad-box">
+          <div class="pad-group-title">中間層（中直 M・中橫 E・中豎 S）</div>
+          <div class="pad-cols-3">
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="M">M</button>
+              <button type="button" class="cube-move-btn" data-move="M'">M'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="E">E</button>
+              <button type="button" class="cube-move-btn" data-move="E'">E'</button>
+            </div>
+            <div class="move-pair">
+              <button type="button" class="cube-move-btn" data-move="S">S</button>
+              <button type="button" class="cube-move-btn" data-move="S'">S'</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div style="display:flex; gap:8px; margin-top:4px;">
@@ -1395,6 +1467,10 @@
         const mv = btn.getAttribute("data-move");
         const base = mv[0];
         const faceKey = map[base];
+        if (!faceKey) {
+          btn.textContent = mv;
+          return;
+        }
         const col = WORLD_FACE_DEF[faceKey].color;
         btn.innerHTML = `<span class="face-dot" style="background:${col};"></span>${mv}`;
       });
@@ -1404,6 +1480,18 @@
       const base = viewMoveName[0];
       const isPrime = viewMoveName.endsWith("'");
       const map = getViewFaceMap();
+
+      // 中間層 M (同 L)、E (同 D)、S (同 F)
+      if (base === "M" || base === "E" || base === "S") {
+        const refFace = base === "M" ? map.L : (base === "E" ? map.D : map.F);
+        const fDef = WORLD_FACE_DEF[refFace];
+        return {
+          axis: fDef.axis,
+          layer: 0,
+          dir: isPrime ? -fDef.dir : fDef.dir
+        };
+      }
+
       const faceKey = map[base];
       const fDef = WORLD_FACE_DEF[faceKey];
       return {
