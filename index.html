@@ -146,74 +146,17 @@
       pointer-events: none;
       z-index: 10;
     }
-    .player-wrap.cinema-mode {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      z-index: 50;
-      border-radius: 0;
-      border: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      background: #000000;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-    }
-    .player-wrap.cinema-mode video {
-      flex: 1;
-      min-height: 0;
-      max-height: none;
-      height: 100%;
-      object-fit: contain;
-    }
     .gesture-layer {
       position: absolute;
       top: 0;
       left: 0;
       right: 0;
-      bottom: 48px;
+      bottom: 54px;
       z-index: 5;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
       -webkit-touch-callout: none;
-    }
-    .custom-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      background: rgba(15, 23, 42, 0.92);
-      border-top: 1px solid #334155;
-      position: relative;
-      z-index: 6;
-    }
-    .ctrl-btn {
-      border: none;
-      background: transparent;
-      color: #f8fafc;
-      font-size: 14px;
-      font-weight: 700;
-      padding: 4px 7px;
-      border-radius: 7px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .ctrl-btn:hover { background: #334155; }
-    .seek-bar {
-      flex: 1;
-      accent-color: #3b82f6;
-      cursor: pointer;
-      min-width: 60px;
-    }
-    .time-label {
-      font-size: 11px;
-      color: #cbd5e1;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      flex-shrink: 0;
     }
     video {
       width: 100%;
@@ -444,14 +387,7 @@
       <div id="playerWrap" class="player-wrap">
         <div id="holdBadge" class="hold-badge hidden">⏸ 按住暫停中（放開繼續）</div>
         <div id="gestureLayer" class="gesture-layer hidden"></div>
-        <video id="videoPlayer" playsinline webkit-playsinline class="hidden"></video>
-        <div id="customControls" class="custom-controls hidden">
-          <button type="button" id="playPauseBtn" class="ctrl-btn" title="播放/暫停">▶</button>
-          <input type="range" id="seekBar" class="seek-bar" min="0" max="100" step="0.1" value="0" />
-          <span id="timeLabel" class="time-label">0:00 / 0:00</span>
-          <button type="button" id="muteBtn" class="ctrl-btn" title="靜音">🔊</button>
-          <button type="button" id="cinemaBtn" class="ctrl-btn" title="滿版全螢幕">⛶</button>
-        </div>
+        <video id="videoPlayer" controls playsinline class="hidden"></video>
         <div id="playerEmpty" class="player-empty">
           <div class="big-icon">🎞️</div>
           <p style="margin:0;">點上方「選擇影片」從手機「檔案」或「相簿」多選影片</p>
@@ -522,15 +458,8 @@
   <script>
     const videoInput = document.getElementById("videoInput");
     const videoPlayer = document.getElementById("videoPlayer");
-    const playerWrap = document.getElementById("playerWrap");
     const playerEmpty = document.getElementById("playerEmpty");
     const gestureLayer = document.getElementById("gestureLayer");
-    const customControls = document.getElementById("customControls");
-    const playPauseBtn = document.getElementById("playPauseBtn");
-    const seekBar = document.getElementById("seekBar");
-    const timeLabel = document.getElementById("timeLabel");
-    const muteBtn = document.getElementById("muteBtn");
-    const cinemaBtn = document.getElementById("cinemaBtn");
     const nowTitle = document.getElementById("nowTitle");
     const nowIndex = document.getElementById("nowIndex");
     const countBadge = document.getElementById("countBadge");
@@ -584,9 +513,6 @@
         nowIndex.textContent = "0 / 0";
         videoPlayer.classList.add("hidden");
         gestureLayer.classList.add("hidden");
-        customControls.classList.add("hidden");
-        playerWrap.classList.remove("cinema-mode");
-        cinemaBtn.textContent = "⛶";
         playerEmpty.classList.remove("hidden");
         playlistEl.innerHTML = `
           <div style="text-align:center; padding:20px; color:#64748b; font-size:13px;">
@@ -631,7 +557,6 @@
       playerEmpty.classList.add("hidden");
       videoPlayer.classList.remove("hidden");
       gestureLayer.classList.remove("hidden");
-      customControls.classList.remove("hidden");
       videoPlayer.src = track.url;
       videoPlayer.load();
       videoPlayer.playbackRate = currentSpeed;
@@ -863,7 +788,6 @@
     gestureLayer.addEventListener("pointerdown", (e) => {
       if (tracks.length === 0 || videoPlayer.classList.contains("hidden")) return;
       e.preventDefault();
-      try { gestureLayer.setPointerCapture(e.pointerId); } catch (err) {}
       pointerDownActive = true;
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
@@ -895,46 +819,7 @@
 
     gestureLayer.addEventListener("pointerup", () => releaseGesture(true));
     gestureLayer.addEventListener("pointercancel", () => releaseGesture(false));
-
-    // 自訂控制列（取代系統全螢幕，確保長按暫停在滿版模式下也能運作）
-    function formatSec(sec) {
-      if (!sec || isNaN(sec)) return "0:00";
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${String(s).padStart(2, "0")}`;
-    }
-
-    videoPlayer.addEventListener("play", () => { playPauseBtn.textContent = "⏸"; });
-    videoPlayer.addEventListener("pause", () => { playPauseBtn.textContent = "▶"; });
-    videoPlayer.addEventListener("timeupdate", () => {
-      const dur = videoPlayer.duration || 0;
-      const cur = videoPlayer.currentTime || 0;
-      if (dur > 0) seekBar.value = String((cur / dur) * 100);
-      timeLabel.textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
-    });
-    videoPlayer.addEventListener("loadedmetadata", () => {
-      timeLabel.textContent = `0:00 / ${formatSec(videoPlayer.duration || 0)}`;
-    });
-
-    playPauseBtn.addEventListener("click", () => {
-      if (videoPlayer.paused) videoPlayer.play().catch(() => {});
-      else videoPlayer.pause();
-    });
-
-    seekBar.addEventListener("input", () => {
-      const dur = videoPlayer.duration || 0;
-      if (dur > 0) videoPlayer.currentTime = (Number(seekBar.value) / 100) * dur;
-    });
-
-    muteBtn.addEventListener("click", () => {
-      videoPlayer.muted = !videoPlayer.muted;
-      muteBtn.textContent = videoPlayer.muted ? "🔇" : "🔊";
-    });
-
-    cinemaBtn.addEventListener("click", () => {
-      const isCinema = playerWrap.classList.toggle("cinema-mode");
-      cinemaBtn.textContent = isCinema ? "✕" : "⛶";
-    });
+    gestureLayer.addEventListener("pointerleave", () => releaseGesture(false));
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       window.addEventListener("load", () => {
