@@ -444,6 +444,18 @@
       padding: 8px 0;
       border-radius: 9px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .face-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.35);
+      flex-shrink: 0;
     }
     .cube-move-btn:active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
     .modal-backdrop {
@@ -1330,15 +1342,100 @@
       }
     }
 
-    function triggerCubeMove(moveName, recordHistory = true) {
+    const WORLD_FACE_DEF = {
+      px: { axis: "x", layer: 1,  dir: 1,  color: FACE_COLORS.px, vec: [1, 0, 0] },
+      nx: { axis: "x", layer: -1, dir: -1, color: FACE_COLORS.nx, vec: [-1, 0, 0] },
+      py: { axis: "y", layer: 1,  dir: 1,  color: FACE_COLORS.py, vec: [0, 1, 0] },
+      ny: { axis: "y", layer: -1, dir: -1, color: FACE_COLORS.ny, vec: [0, -1, 0] },
+      pz: { axis: "z", layer: 1,  dir: 1,  color: FACE_COLORS.pz, vec: [0, 0, 1] },
+      nz: { axis: "z", layer: -1, dir: -1, color: FACE_COLORS.nz, vec: [0, 0, -1] }
+    };
+
+    function viewerToWorldVec(vx, vy, vz) {
+      const cp = Math.cos(viewPitch), sp = Math.sin(viewPitch);
+      const y1 = vy * cp + vz * sp;
+      const z1 = -vy * sp + vz * cp;
+      const cy = Math.cos(viewYaw), sy = Math.sin(viewYaw);
+      const x = vx * cy - z1 * sy;
+      const z = vx * sy + z1 * cy;
+      return [x, y1, z];
+    }
+
+    function getViewFaceMap() {
+      const wFront = viewerToWorldVec(0, 0, 1);
+      const wUp = viewerToWorldVec(0, 1, 0);
+      const wRight = viewerToWorldVec(1, 0, 0);
+
+      const entries = Object.entries(WORLD_FACE_DEF);
+      const pickBest = (targetVec, excludeAxes = []) => {
+        let bestKey = null, bestDot = -999;
+        for (const [k, def] of entries) {
+          if (excludeAxes.includes(def.axis)) continue;
+          const dot = def.vec[0] * targetVec[0] + def.vec[1] * targetVec[1] + def.vec[2] * targetVec[2];
+          if (dot > bestDot) { bestDot = dot; bestKey = k; }
+        }
+        return bestKey;
+      };
+
+      const opp = { px: "nx", nx: "px", py: "ny", ny: "py", pz: "nz", nz: "pz" };
+      const fKey = pickBest(wFront);
+      const uKey = pickBest(wUp, [WORLD_FACE_DEF[fKey].axis]);
+      const rKey = pickBest(wRight, [WORLD_FACE_DEF[fKey].axis, WORLD_FACE_DEF[uKey].axis]);
+
+      return {
+        F: fKey, B: opp[fKey],
+        U: uKey, D: opp[uKey],
+        R: rKey, L: opp[rKey]
+      };
+    }
+
+    function updateCubeButtonDots() {
+      const map = getViewFaceMap();
+      document.querySelectorAll("#cubeBtnGrid .cube-move-btn").forEach((btn) => {
+        const mv = btn.getAttribute("data-move");
+        const base = mv[0];
+        const faceKey = map[base];
+        const col = WORLD_FACE_DEF[faceKey].color;
+        btn.innerHTML = `<span class="face-dot" style="background:${col};"></span>${mv}`;
+      });
+    }
+
+    function resolveMoveForCurrentView(viewMoveName) {
+      const base = viewMoveName[0];
+      const isPrime = viewMoveName.endsWith("'");
+      const map = getViewFaceMap();
+      const faceKey = map[base];
+      const fDef = WORLD_FACE_DEF[faceKey];
+      return {
+        axis: fDef.axis,
+        layer: fDef.layer,
+        dir: isPrime ? -fDef.dir : fDef.dir
+      };
+    }
+
+    function triggerCubeMove(moveDefOrName, recordHistory = true) {
       if (activeAnim) return;
-      const def = MOVE_DEF[moveName];
+      const def = typeof moveDefOrName === "string"
+        ? resolveMoveForCurrentView(moveDefOrName)
+        : moveDefOrName;
       if (!def) return;
 
+
+
       const targetAngle = def.dir * (Math.PI / 2);
-      activeAnim = { axis: def.axis, layer: def.layer, targetAngle, currentAngle: 0, moveName };
+      activeAnim = { axis: def.axis, layer: def.layer, targetAngle, currentAngle: 0 };
       const start = performance.now();
       const duration = 150;
+
+      function applyDefInstant(d) {
+        for (const cb of cubelets) {
+          if (cb[d.axis] === d.layer) {
+            const [nx, ny, nz] = rotateVec90(cb.x, cb.y, cb.z, d.axis, d.dir);
+            cb.x = nx; cb.y = ny; cb.z = nz;
+            cb.colors = rotateFaceColors(cb.colors, d.axis, d.dir);
+          }
+        }
+      }
 
       function step(now) {
         const t = Math.min(1, (now - start) / duration);
@@ -1349,8 +1446,8 @@
           requestAnimationFrame(step);
         } else {
           activeAnim = null;
-          applyMoveInstant(moveName);
-          if (recordHistory) moveHistory.push(moveName);
+          applyDefInstant(def);
+          if (recordHistory) moveHistory.push(def);
           drawCube();
           if (isCubeSolved()) {
             cubeStatusText.textContent = "🎉 解開了！正在開啟...";
@@ -1372,9 +1469,8 @@
 
     document.getElementById("cubeUndoBtn").addEventListener("click", () => {
       if (activeAnim || moveHistory.length === 0) return;
-      const last = moveHistory.pop();
-      const inv = last.endsWith("'") ? last[0] : last + "'";
-      triggerCubeMove(inv, false);
+      const lastDef = moveHistory.pop();
+      triggerCubeMove({ axis: lastDef.axis, layer: lastDef.layer, dir: -lastDef.dir }, false);
     });
 
     document.getElementById("cubeRescrambleBtn").addEventListener("click", () => {
@@ -1399,6 +1495,7 @@
       lastOrbitY = e.clientY;
       viewYaw += dx * 0.012;
       viewPitch = Math.max(-1.2, Math.min(1.2, viewPitch + dy * 0.012));
+      updateCubeButtonDots();
       drawCube();
     });
     cubeCanvas.addEventListener("pointerup", () => { dragOrbit = false; });
@@ -1409,6 +1506,7 @@
       playerWrap.classList.remove("cinema-mode");
       cinemaBtn.textContent = "⛶";
       scrambleCube(getScrambleDepth());
+      updateCubeButtonDots();
       decoyScreen.classList.remove("hidden");
     }
 
