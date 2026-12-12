@@ -149,17 +149,23 @@
     .player-wrap.cinema-mode {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100dvh;
       z-index: 50;
       border-radius: 0;
       border: none;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: space-between;
       background: #000000;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .player-wrap.cinema-mode video {
-      max-height: calc(100vh - 56px);
-      height: calc(100vh - 56px);
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      height: 100%;
       object-fit: contain;
     }
     .gesture-layer {
@@ -857,6 +863,7 @@
     gestureLayer.addEventListener("pointerdown", (e) => {
       if (tracks.length === 0 || videoPlayer.classList.contains("hidden")) return;
       e.preventDefault();
+      try { gestureLayer.setPointerCapture(e.pointerId); } catch (err) {}
       pointerDownActive = true;
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
@@ -888,7 +895,6 @@
 
     gestureLayer.addEventListener("pointerup", () => releaseGesture(true));
     gestureLayer.addEventListener("pointercancel", () => releaseGesture(false));
-    gestureLayer.addEventListener("pointerleave", () => releaseGesture(false));
 
     // 自訂控制列（取代系統全螢幕，確保長按暫停在滿版模式下也能運作）
     function formatSec(sec) {
