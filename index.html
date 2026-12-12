@@ -394,6 +394,91 @@
     }
     .remove-btn:hover { background: #be123c; color: #ffffff; }
 
+    /* 偽裝模式（隱藏機關鎖） */
+    .decoy-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .decoy-card {
+      width: 100%;
+      max-width: 390px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 22px;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 20px 30px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cube-canvas {
+      width: 100%;
+      max-width: 260px;
+      height: 240px;
+      margin: 0 auto;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    .cube-canvas:active { cursor: grabbing; }
+    .cube-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+    .cube-move-btn {
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 0;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .cube-move-btn:active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(2, 6, 23, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 20px;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .input-dark {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+    }
+    .input-dark:focus { border-color: #3b82f6; }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -421,7 +506,10 @@
           <p>v2 完整版・倍速／定時／長按暫停</p>
         </div>
       </div>
-      <div id="countBadge" class="badge-count">0 支影片</div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div id="countBadge" class="badge-count">0 支影片</div>
+        <button type="button" id="openLockModalBtn" class="btn btn-subtle" style="padding:6px 11px; font-size:12px; border-radius:999px;">🔒 機關鎖</button>
+      </div>
     </div>
   </header>
 
@@ -516,6 +604,66 @@
       </div>
     </section>
   </main>
+
+  <!-- 動態 3D 魔術方塊解鎖畫面 -->
+  <div id="decoyScreen" class="decoy-screen hidden">
+    <div class="decoy-card">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:15px; font-weight:700; color:#f8fafc;">🧩 魔術方塊練習</span>
+        <span id="cubeStatusText" style="font-size:12px; font-weight:600; color:#60a5fa;">拖曳旋轉視角</span>
+      </div>
+
+      <canvas id="cubeCanvas" class="cube-canvas" width="280" height="260"></canvas>
+
+      <div id="cubeBtnGrid" class="cube-btn-grid">
+        <button type="button" class="cube-move-btn" data-move="U">U</button>
+        <button type="button" class="cube-move-btn" data-move="U'">U'</button>
+        <button type="button" class="cube-move-btn" data-move="R">R</button>
+        <button type="button" class="cube-move-btn" data-move="R'">R'</button>
+        <button type="button" class="cube-move-btn" data-move="F">F</button>
+        <button type="button" class="cube-move-btn" data-move="F'">F'</button>
+        <button type="button" class="cube-move-btn" data-move="L">L</button>
+        <button type="button" class="cube-move-btn" data-move="L'">L'</button>
+        <button type="button" class="cube-move-btn" data-move="D">D</button>
+        <button type="button" class="cube-move-btn" data-move="D'">D'</button>
+        <button type="button" class="cube-move-btn" data-move="B">B</button>
+        <button type="button" class="cube-move-btn" data-move="B'">B'</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:4px;">
+        <button type="button" id="cubeUndoBtn" class="btn btn-subtle" style="flex:1;">↩ 退回一步</button>
+        <button type="button" id="cubeRescrambleBtn" class="btn btn-subtle" style="flex:1;">🔀 重新打亂</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 機關鎖設定視窗 -->
+  <div id="lockSettingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h3 style="margin:0; font-size:16px;">🧩 魔術方塊機關鎖設定</h3>
+        <button type="button" id="closeLockModalBtn" class="btn btn-subtle" style="padding:4px 9px;">✕</button>
+      </div>
+      <p style="margin:0; font-size:12px; color:#94a3b8;">
+        開啟後，打開 App 或切到背景時會自動變成「3D 魔術方塊練習」畫面，<strong>把 6 面還原成同色就會自動解鎖</strong>！
+      </p>
+      <div>
+        <label for="scrambleDepthSelect" style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:5px;">打亂步數（解鎖難度）</label>
+        <select id="scrambleDepthSelect" class="input-dark">
+          <option value="2">2 步（極速解鎖）</option>
+          <option value="3" selected>3 步（推薦・順手好解）</option>
+          <option value="5">5 步（中等挑戰）</option>
+          <option value="10">10 步（進階）</option>
+          <option value="20">20 步（完整公式還原）</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="enableCubeLockBtn" class="btn btn-primary" style="min-width:0;">啟用魔術方塊機關</button>
+        <button type="button" id="disableCubeLockBtn" class="btn btn-subtle">關閉機關</button>
+      </div>
+      <button type="button" id="lockNowBtn" class="btn btn-subtle hidden" style="width:100%;">立即上鎖（進入魔術方塊）</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
 
@@ -671,12 +819,20 @@
       return (currentIndex - 1 + tracks.length) % tracks.length;
     }
 
+    let isPickingFiles = false;
+
     // 選取影片（支援累積加入，直接建立暫存播放連結不複製檔案）
     document.getElementById("pickVideosBtn").addEventListener("click", () => {
+      isPickingFiles = true;
       videoInput.click();
     });
 
+    videoInput.addEventListener("cancel", () => {
+      isPickingFiles = false;
+    });
+
     videoInput.addEventListener("change", (e) => {
+      isPickingFiles = false;
       const files = Array.from(e.target.files || []);
       if (files.length === 0) return;
 
@@ -935,6 +1091,384 @@
       const isCinema = playerWrap.classList.toggle("cinema-mode");
       cinemaBtn.textContent = isCinema ? "✕" : "⛶";
     });
+
+    // 動態 3D 魔術方塊機關鎖
+    const CUBE_LOCK_KEY = "video_loop_cube_lock_v1";
+    const CUBE_DEPTH_KEY = "video_loop_cube_depth_v1";
+    const decoyScreen = document.getElementById("decoyScreen");
+    const lockSettingsModal = document.getElementById("lockSettingsModal");
+    const scrambleDepthSelect = document.getElementById("scrambleDepthSelect");
+    const lockNowBtn = document.getElementById("lockNowBtn");
+    const cubeCanvas = document.getElementById("cubeCanvas");
+    const cubeCtx = cubeCanvas.getContext("2d");
+    const cubeStatusText = document.getElementById("cubeStatusText");
+
+    function isCubeLockEnabled() {
+      try { return localStorage.getItem(CUBE_LOCK_KEY) === "1"; } catch (e) { return false; }
+    }
+    function setCubeLockEnabled(on) {
+      try { localStorage.setItem(CUBE_LOCK_KEY, on ? "1" : "0"); } catch (e) {}
+    }
+    function getScrambleDepth() {
+      try { return Number(localStorage.getItem(CUBE_DEPTH_KEY)) || 3; } catch (e) { return 3; }
+    }
+    function setScrambleDepth(d) {
+      try { localStorage.setItem(CUBE_DEPTH_KEY, String(d)); } catch (e) {}
+    }
+
+    // 3D 魔術方塊核心邏輯
+    const FACE_COLORS = {
+      py: "#f8fafc", // U 白
+      ny: "#facc15", // D 黃
+      pz: "#22c55e", // F 綠
+      nz: "#3b82f6", // B 藍
+      px: "#ef4444", // R 紅
+      nx: "#f97316"  // L 橘
+    };
+    const INNER_COLOR = "#0f172a";
+
+    let cubelets = [];
+    let moveHistory = [];
+    let viewYaw = -0.58;
+    let viewPitch = 0.45;
+    let activeAnim = null; // { axis, layer, targetAngle, currentAngle, moveName }
+
+    function createSolvedCube() {
+      cubelets = [];
+      moveHistory = [];
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -1; y <= 1; y++) {
+          for (let z = -1; z <= 1; z++) {
+            cubelets.push({
+              x, y, z,
+              colors: {
+                px: x === 1 ? FACE_COLORS.px : INNER_COLOR,
+                nx: x === -1 ? FACE_COLORS.nx : INNER_COLOR,
+                py: y === 1 ? FACE_COLORS.py : INNER_COLOR,
+                ny: y === -1 ? FACE_COLORS.ny : INNER_COLOR,
+                pz: z === 1 ? FACE_COLORS.pz : INNER_COLOR,
+                nz: z === -1 ? FACE_COLORS.nz : INNER_COLOR
+              }
+            });
+          }
+        }
+      }
+    }
+
+    function rotateVec90(x, y, z, axis, dir) {
+      if (axis === "y") return dir > 0 ? [-z, y, x] : [z, y, -x];
+      if (axis === "x") return dir > 0 ? [x, z, -y] : [x, -z, y];
+      return dir > 0 ? [y, -x, z] : [-y, x, z]; // z
+    }
+
+    function rotateFaceColors(c, axis, dir) {
+      const n = { ...c };
+      if (axis === "y") {
+        if (dir > 0) { n.nx = c.pz; n.nz = c.nx; n.px = c.nz; n.pz = c.px; }
+        else { n.pz = c.nx; n.nx = c.nz; n.nz = c.px; n.px = c.pz; }
+      } else if (axis === "x") {
+        if (dir > 0) { n.py = c.pz; n.nz = c.py; n.ny = c.nz; n.pz = c.ny; }
+        else { n.pz = c.py; n.py = c.nz; n.nz = c.ny; n.ny = c.pz; }
+      } else {
+        if (dir > 0) { n.px = c.py; n.ny = c.px; n.nx = c.ny; n.py = c.nx; }
+        else { n.py = c.px; n.px = c.ny; n.ny = c.nx; n.nx = c.py; }
+      }
+      return n;
+    }
+
+    const MOVE_DEF = {
+      "U":  { axis: "y", layer: 1,  dir: 1 },
+      "U'": { axis: "y", layer: 1,  dir: -1 },
+      "D":  { axis: "y", layer: -1, dir: -1 },
+      "D'": { axis: "y", layer: -1, dir: 1 },
+      "R":  { axis: "x", layer: 1,  dir: 1 },
+      "R'": { axis: "x", layer: 1,  dir: -1 },
+      "L":  { axis: "x", layer: -1, dir: -1 },
+      "L'": { axis: "x", layer: -1, dir: 1 },
+      "F":  { axis: "z", layer: 1,  dir: 1 },
+      "F'": { axis: "z", layer: 1,  dir: -1 },
+      "B":  { axis: "z", layer: -1, dir: -1 },
+      "B'": { axis: "z", layer: -1, dir: 1 }
+    };
+
+    function applyMoveInstant(moveName) {
+      const def = MOVE_DEF[moveName];
+      if (!def) return;
+      for (const cb of cubelets) {
+        if (cb[def.axis] === def.layer) {
+          const [nx, ny, nz] = rotateVec90(cb.x, cb.y, cb.z, def.axis, def.dir);
+          cb.x = nx; cb.y = ny; cb.z = nz;
+          cb.colors = rotateFaceColors(cb.colors, def.axis, def.dir);
+        }
+      }
+    }
+
+    function isCubeSolved() {
+      const checks = [
+        { axis: "x", val: 1, key: "px" },
+        { axis: "x", val: -1, key: "nx" },
+        { axis: "y", val: 1, key: "py" },
+        { axis: "y", val: -1, key: "ny" },
+        { axis: "z", val: 1, key: "pz" },
+        { axis: "z", val: -1, key: "nz" }
+      ];
+      for (const ch of checks) {
+        const faceStickers = cubelets
+          .filter((cb) => cb[ch.axis] === ch.val)
+          .map((cb) => cb.colors[ch.key]);
+        if (faceStickers.some((col) => col !== faceStickers[0])) return false;
+      }
+      return true;
+    }
+
+    function scrambleCube(depth) {
+      createSolvedCube();
+      const baseMoves = ["U", "D", "R", "L", "F", "B"];
+      let lastAxis = "";
+      let count = 0;
+      while (count < depth) {
+        const m = baseMoves[Math.floor(Math.random() * baseMoves.length)];
+        const axis = MOVE_DEF[m].axis;
+        if (axis === lastAxis) continue;
+        lastAxis = axis;
+        const fullMove = Math.random() < 0.5 ? m : m + "'";
+        applyMoveInstant(fullMove);
+        count += 1;
+      }
+      // 確保打亂後不會剛好已還原
+      if (isCubeSolved()) applyMoveInstant("R");
+      cubeStatusText.textContent = "還原 6 面即可解鎖";
+      cubeStatusText.style.color = "#60a5fa";
+      drawCube();
+    }
+
+    function rotatePoint3D(x, y, z, rx, ry, rz) {
+      // 繞單一轉動軸旋轉 (動畫用)
+      if (activeAnim) {
+        const a = activeAnim.currentAngle;
+        const c = Math.cos(a), s = Math.sin(a);
+        if (activeAnim.axis === "y") {
+          // dir>0: (x,z) -> (-z, x) at +90deg -> x' = x*c - z*s, z' = x*s + z*c
+          const nx = x * c - z * s;
+          const nz = x * s + z * c;
+          x = nx; z = nz;
+        } else if (activeAnim.axis === "x") {
+          const ny = y * c + z * s;
+          const nz = -y * s + z * c;
+          y = ny; z = nz;
+        } else {
+          const nx = x * c + y * s;
+          const ny = -x * s + y * c;
+          x = nx; y = ny;
+        }
+      }
+      // 套用視角旋轉 (viewYaw 繞 Y, viewPitch 繞 X)
+      const cy = Math.cos(viewYaw), sy = Math.sin(viewYaw);
+      const x1 = x * cy + z * sy;
+      const z1 = -x * sy + z * cy;
+      const cp = Math.cos(viewPitch), sp = Math.sin(viewPitch);
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      return [x1, y2, z2];
+    }
+
+    function drawCube() {
+      const w = cubeCanvas.width;
+      const h = cubeCanvas.height;
+      cubeCtx.clearRect(0, 0, w, h);
+
+      const facesToDraw = [];
+      const half = 0.46;
+      const localFaces = [
+        { key: "px", n: [1,0,0],  verts: [[half,-half,-half],[half,half,-half],[half,half,half],[half,-half,half]] },
+        { key: "nx", n: [-1,0,0], verts: [[-half,-half,half],[-half,half,half],[-half,half,-half],[-half,-half,-half]] },
+        { key: "py", n: [0,1,0],  verts: [[-half,half,half],[half,half,half],[half,half,-half],[-half,half,-half]] },
+        { key: "ny", n: [0,-1,0], verts: [[-half,-half,-half],[half,-half,-half],[half,-half,half],[-half,-half,half]] },
+        { key: "pz", n: [0,0,1],  verts: [[-half,-half,half],[half,-half,half],[half,half,half],[-half,half,half]] },
+        { key: "nz", n: [0,0,-1], verts: [[half,-half,-half],[-half,-half,-half],[-half,half,-half],[half,half,-half]] }
+      ];
+
+      for (const cb of cubelets) {
+        const isAnimatingCubelet = activeAnim && cb[activeAnim.axis] === activeAnim.layer;
+        const savedAnim = activeAnim;
+        if (!isAnimatingCubelet) activeAnim = null;
+
+        for (const lf of localFaces) {
+          const col = cb.colors[lf.key];
+          const pts = lf.verts.map(([vx, vy, vz]) => rotatePoint3D(cb.x + vx, cb.y + vy, cb.z + vz));
+          // 計算面中心深度與法向量朝向
+          const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
+          const ax = pts[1][0] - pts[0][0], ay = pts[1][1] - pts[0][1];
+          const bx = pts[2][0] - pts[0][0], by = pts[2][1] - pts[0][1];
+          const crossZ = ax * by - ay * bx;
+          if (crossZ > 0) {
+            facesToDraw.push({ pts, avgZ, col });
+          }
+        }
+        activeAnim = savedAnim;
+      }
+
+      facesToDraw.sort((a, b) => a.avgZ - b.avgZ);
+
+      const scale = 290;
+      const camDist = 6.2;
+      for (const f of facesToDraw) {
+        cubeCtx.beginPath();
+        f.pts.forEach(([px, py, pz], idx) => {
+          const persp = scale / (camDist - pz);
+          const sx = w / 2 + px * persp;
+          const sy = h / 2 - py * persp;
+          if (idx === 0) cubeCtx.moveTo(sx, sy);
+          else cubeCtx.lineTo(sx, sy);
+        });
+        cubeCtx.closePath();
+        cubeCtx.fillStyle = f.col;
+        cubeCtx.fill();
+        cubeCtx.lineWidth = 1.6;
+        cubeCtx.strokeStyle = "#020617";
+        cubeCtx.stroke();
+      }
+    }
+
+    function triggerCubeMove(moveName, recordHistory = true) {
+      if (activeAnim) return;
+      const def = MOVE_DEF[moveName];
+      if (!def) return;
+
+      const targetAngle = def.dir * (Math.PI / 2);
+      activeAnim = { axis: def.axis, layer: def.layer, targetAngle, currentAngle: 0, moveName };
+      const start = performance.now();
+      const duration = 150;
+
+      function step(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        activeAnim.currentAngle = targetAngle * eased;
+        drawCube();
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          activeAnim = null;
+          applyMoveInstant(moveName);
+          if (recordHistory) moveHistory.push(moveName);
+          drawCube();
+          if (isCubeSolved()) {
+            cubeStatusText.textContent = "🎉 解開了！正在開啟...";
+            cubeStatusText.style.color = "#4ade80";
+            setTimeout(() => {
+              decoyScreen.classList.add("hidden");
+              showToast("已解開魔術方塊");
+            }, 350);
+          }
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    document.getElementById("cubeBtnGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-move]");
+      if (btn) triggerCubeMove(btn.getAttribute("data-move"), true);
+    });
+
+    document.getElementById("cubeUndoBtn").addEventListener("click", () => {
+      if (activeAnim || moveHistory.length === 0) return;
+      const last = moveHistory.pop();
+      const inv = last.endsWith("'") ? last[0] : last + "'";
+      triggerCubeMove(inv, false);
+    });
+
+    document.getElementById("cubeRescrambleBtn").addEventListener("click", () => {
+      if (activeAnim) return;
+      scrambleCube(getScrambleDepth());
+    });
+
+    // 手指拖曳旋轉 3D 魔術方塊視角
+    let dragOrbit = false;
+    let lastOrbitX = 0, lastOrbitY = 0;
+    cubeCanvas.addEventListener("pointerdown", (e) => {
+      dragOrbit = true;
+      lastOrbitX = e.clientX;
+      lastOrbitY = e.clientY;
+      try { cubeCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    cubeCanvas.addEventListener("pointermove", (e) => {
+      if (!dragOrbit) return;
+      const dx = e.clientX - lastOrbitX;
+      const dy = e.clientY - lastOrbitY;
+      lastOrbitX = e.clientX;
+      lastOrbitY = e.clientY;
+      viewYaw += dx * 0.012;
+      viewPitch = Math.max(-1.2, Math.min(1.2, viewPitch + dy * 0.012));
+      drawCube();
+    });
+    cubeCanvas.addEventListener("pointerup", () => { dragOrbit = false; });
+    cubeCanvas.addEventListener("pointercancel", () => { dragOrbit = false; });
+
+    function activateDecoyLock() {
+      videoPlayer.pause();
+      playerWrap.classList.remove("cinema-mode");
+      cinemaBtn.textContent = "⛶";
+      scrambleCube(getScrambleDepth());
+      decoyScreen.classList.remove("hidden");
+    }
+
+    // 機關鎖設定視窗
+    document.getElementById("openLockModalBtn").addEventListener("click", () => {
+      scrambleDepthSelect.value = String(getScrambleDepth());
+      lockNowBtn.classList.toggle("hidden", !isCubeLockEnabled());
+      lockSettingsModal.classList.remove("hidden");
+    });
+    document.getElementById("closeLockModalBtn").addEventListener("click", () => {
+      lockSettingsModal.classList.add("hidden");
+    });
+    document.getElementById("enableCubeLockBtn").addEventListener("click", () => {
+      setScrambleDepth(Number(scrambleDepthSelect.value) || 3);
+      setCubeLockEnabled(true);
+      lockNowBtn.classList.remove("hidden");
+      lockSettingsModal.classList.add("hidden");
+      showToast("已啟用魔術方塊機關鎖！");
+    });
+    document.getElementById("disableCubeLockBtn").addEventListener("click", () => {
+      setCubeLockEnabled(false);
+      lockNowBtn.classList.add("hidden");
+      lockSettingsModal.classList.add("hidden");
+      showToast("已關閉魔術方塊機關鎖");
+    });
+    lockNowBtn.addEventListener("click", () => {
+      lockSettingsModal.classList.add("hidden");
+      activateDecoyLock();
+    });
+
+    // 切換到背景、跳回主畫面或鎖定螢幕時，自動切換回魔術方塊
+    function handleBackgroundLock() {
+      if (isPickingFiles) return;
+      if (isCubeLockEnabled()) {
+        activateDecoyLock();
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        handleBackgroundLock();
+      } else if (isPickingFiles) {
+        setTimeout(() => { isPickingFiles = false; }, 600);
+      }
+    });
+
+    window.addEventListener("pagehide", handleBackgroundLock);
+
+    if (isCubeLockEnabled()) {
+      activateDecoyLock();
+    }
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    renderPlaylist();
+  </script>
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       window.addEventListener("load", () => {
