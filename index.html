@@ -1162,14 +1162,14 @@
       try { localStorage.setItem(CUBE_DEPTH_KEY, String(d)); } catch (e) {}
     }
 
-    // 3D 魔術方塊核心邏輯
+    // 3D 魔術方塊核心邏輯（柔和馬卡龍配色，護眼且六色好辨識）
     const FACE_COLORS = {
-      py: "#f8fafc", // U 白
-      ny: "#facc15", // D 黃
-      pz: "#22c55e", // F 綠
-      nz: "#3b82f6", // B 藍
-      px: "#ef4444", // R 紅
-      nx: "#f97316"  // L 橘
+      py: "#fafaf9", // U 奶油白
+      ny: "#fef08a", // D 檸檬黃
+      pz: "#86efac", // F 薄荷綠
+      nz: "#93c5fd", // B 晴空藍
+      px: "#fda4af", // R 蜜桃粉
+      nx: "#fdba74"  // L 杏桃橘
     };
     const INNER_COLOR = "#0f172a";
 
@@ -1385,7 +1385,7 @@
         cubeCtx.fillStyle = f.col;
         cubeCtx.fill();
         cubeCtx.lineWidth = 1.6;
-        cubeCtx.strokeStyle = "#020617";
+        cubeCtx.strokeStyle = "#1e293b";
         cubeCtx.stroke();
       }
     }
