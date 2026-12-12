@@ -422,19 +422,19 @@
     }
     .cube-ring-grid {
       display: grid;
-      grid-template-columns: 38px 38px 1fr 38px 38px;
+      grid-template-columns: 46px 1fr 46px;
       grid-template-rows: auto auto auto auto auto;
-      gap: 5px;
+      gap: 6px;
       align-items: center;
       justify-items: center;
       width: 100%;
     }
     .cube-canvas {
-      grid-column: 3;
+      grid-column: 2;
       grid-row: 2 / 5;
       width: 100%;
-      max-width: 185px;
-      height: 185px;
+      max-width: 225px;
+      height: 225px;
       display: block;
       touch-action: none;
       cursor: grab;
@@ -442,9 +442,9 @@
     .cube-canvas:active { cursor: grabbing; }
     .cube-extra-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-top: 2px;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      margin-top: 6px;
     }
     .cube-move-btn {
       width: 100%;
@@ -642,35 +642,35 @@
       <div id="cubeBtnGrid">
         <div class="cube-ring-grid">
           <!-- 上排：U / M' / U' -->
-          <button type="button" class="cube-move-btn" data-move="U"  style="grid-column:2; grid-row:1;">U</button>
-          <button type="button" class="cube-move-btn" data-move="M'" style="grid-column:3; grid-row:1; max-width:52px;">M'</button>
-          <button type="button" class="cube-move-btn" data-move="U'" style="grid-column:4; grid-row:1;">U'</button>
+          <button type="button" class="cube-move-btn" data-move="U"  style="grid-column:1; grid-row:1;">U</button>
+          <button type="button" class="cube-move-btn" data-move="M'" style="grid-column:2; grid-row:1; max-width:52px;">M'</button>
+          <button type="button" class="cube-move-btn" data-move="U'" style="grid-column:3; grid-row:1;">U'</button>
 
           <!-- 中上兩側：L' / R -->
-          <button type="button" class="cube-move-btn" data-move="L'" style="grid-column:2; grid-row:2;">L'</button>
-          <button type="button" class="cube-move-btn" data-move="R"  style="grid-column:4; grid-row:2;">R</button>
+          <button type="button" class="cube-move-btn" data-move="L'" style="grid-column:1; grid-row:2;">L'</button>
+          <button type="button" class="cube-move-btn" data-move="R"  style="grid-column:3; grid-row:2;">R</button>
 
-          <!-- 中排：F' E' [魔術方塊] E F -->
-          <button type="button" class="cube-move-btn" data-move="F'" style="grid-column:1; grid-row:3;">F'</button>
-          <button type="button" class="cube-move-btn" data-move="E'" style="grid-column:2; grid-row:3;">E'</button>
-          <canvas id="cubeCanvas" class="cube-canvas" width="220" height="220"></canvas>
-          <button type="button" class="cube-move-btn" data-move="E"  style="grid-column:4; grid-row:3;">E</button>
-          <button type="button" class="cube-move-btn" data-move="F"  style="grid-column:5; grid-row:3;">F</button>
+          <!-- 中排：E' [魔術方塊] E -->
+          <button type="button" class="cube-move-btn" data-move="E'" style="grid-column:1; grid-row:3;">E'</button>
+          <canvas id="cubeCanvas" class="cube-canvas" width="230" height="230"></canvas>
+          <button type="button" class="cube-move-btn" data-move="E"  style="grid-column:3; grid-row:3;">E</button>
 
           <!-- 中下兩側：L / R' -->
-          <button type="button" class="cube-move-btn" data-move="L"  style="grid-column:2; grid-row:4;">L</button>
-          <button type="button" class="cube-move-btn" data-move="R'" style="grid-column:4; grid-row:4;">R'</button>
+          <button type="button" class="cube-move-btn" data-move="L"  style="grid-column:1; grid-row:4;">L</button>
+          <button type="button" class="cube-move-btn" data-move="R'" style="grid-column:3; grid-row:4;">R'</button>
 
           <!-- 下排：D' / M / D -->
-          <button type="button" class="cube-move-btn" data-move="D'" style="grid-column:2; grid-row:5;">D'</button>
-          <button type="button" class="cube-move-btn" data-move="M"  style="grid-column:3; grid-row:5; max-width:52px;">M</button>
-          <button type="button" class="cube-move-btn" data-move="D"  style="grid-column:4; grid-row:5;">D</button>
+          <button type="button" class="cube-move-btn" data-move="D'" style="grid-column:1; grid-row:5;">D'</button>
+          <button type="button" class="cube-move-btn" data-move="M"  style="grid-column:2; grid-row:5; max-width:52px;">M</button>
+          <button type="button" class="cube-move-btn" data-move="D"  style="grid-column:3; grid-row:5;">D</button>
         </div>
 
-        <!-- 輔助背面與中豎層：B / S' / S / B' -->
+        <!-- 底排六鍵：B / S' / F' / F / S / B' -->
         <div class="cube-extra-row">
           <button type="button" class="cube-move-btn" data-move="B">B</button>
           <button type="button" class="cube-move-btn" data-move="S'">S'</button>
+          <button type="button" class="cube-move-btn" data-move="F'">F'</button>
+          <button type="button" class="cube-move-btn" data-move="F">F</button>
           <button type="button" class="cube-move-btn" data-move="S">S</button>
           <button type="button" class="cube-move-btn" data-move="B'">B'</button>
         </div>
@@ -1175,9 +1175,27 @@
 
     let cubelets = [];
     let moveHistory = [];
-    let viewYaw = -0.58;
-    let viewPitch = 0.45;
-    let activeAnim = null; // { axis, layer, targetAngle, currentAngle, moveName }
+    let activeAnim = null; // { axis, layer, targetAngle, currentAngle }
+
+    // 3x3 視角旋轉矩陣（支援 360° 無限制翻轉，沒有上下角度卡死問題）
+    function matMul(A, B) {
+      const C = new Array(9).fill(0);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+        }
+      }
+      return C;
+    }
+    function rotYMat(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [c, 0, s, 0, 1, 0, -s, 0, c];
+    }
+    function rotXMat(b) {
+      const c = Math.cos(b), s = Math.sin(b);
+      return [1, 0, 0, 0, c, -s, 0, s, c];
+    }
+    let viewMat = matMul(rotXMat(0.45), rotYMat(-0.58));
 
     function createSolvedCube() {
       cubelets = [];
@@ -1288,13 +1306,12 @@
       drawCube();
     }
 
-    function rotatePoint3D(x, y, z, rx, ry, rz) {
+    function rotatePoint3D(x, y, z) {
       // 繞單一轉動軸旋轉 (動畫用)
       if (activeAnim) {
         const a = activeAnim.currentAngle;
         const c = Math.cos(a), s = Math.sin(a);
         if (activeAnim.axis === "y") {
-          // dir>0: (x,z) -> (-z, x) at +90deg -> x' = x*c - z*s, z' = x*s + z*c
           const nx = x * c - z * s;
           const nz = x * s + z * c;
           x = nx; z = nz;
@@ -1308,14 +1325,11 @@
           x = nx; y = ny;
         }
       }
-      // 套用視角旋轉 (viewYaw 繞 Y, viewPitch 繞 X)
-      const cy = Math.cos(viewYaw), sy = Math.sin(viewYaw);
-      const x1 = x * cy + z * sy;
-      const z1 = -x * sy + z * cy;
-      const cp = Math.cos(viewPitch), sp = Math.sin(viewPitch);
-      const y2 = y * cp - z1 * sp;
-      const z2 = y * sp + z1 * cp;
-      return [x1, y2, z2];
+      // 套用 360° 視角矩陣
+      const vx = viewMat[0] * x + viewMat[1] * y + viewMat[2] * z;
+      const vy = viewMat[3] * x + viewMat[4] * y + viewMat[5] * z;
+      const vz = viewMat[6] * x + viewMat[7] * y + viewMat[8] * z;
+      return [vx, vy, vz];
     }
 
     function drawCube() {
@@ -1386,13 +1400,12 @@
     };
 
     function viewerToWorldVec(vx, vy, vz) {
-      const cp = Math.cos(viewPitch), sp = Math.sin(viewPitch);
-      const y1 = vy * cp + vz * sp;
-      const z1 = -vy * sp + vz * cp;
-      const cy = Math.cos(viewYaw), sy = Math.sin(viewYaw);
-      const x = vx * cy - z1 * sy;
-      const z = vx * sy + z1 * cy;
-      return [x, y1, z];
+      // 正交矩陣的反矩陣等於轉置矩陣
+      return [
+        viewMat[0] * vx + viewMat[3] * vy + viewMat[6] * vz,
+        viewMat[1] * vx + viewMat[4] * vy + viewMat[7] * vz,
+        viewMat[2] * vx + viewMat[5] * vy + viewMat[8] * vz
+      ];
     }
 
     function getViewFaceMap() {
@@ -1528,7 +1541,7 @@
       scrambleCube(getScrambleDepth());
     });
 
-    // 手指拖曳旋轉 3D 魔術方塊視角
+    // 手指拖曳 360° 自由旋轉 3D 魔術方塊視角（無角度限制，可整顆翻轉讓黃面朝上）
     let dragOrbit = false;
     let lastOrbitX = 0, lastOrbitY = 0;
     cubeCanvas.addEventListener("pointerdown", (e) => {
@@ -1543,8 +1556,7 @@
       const dy = e.clientY - lastOrbitY;
       lastOrbitX = e.clientX;
       lastOrbitY = e.clientY;
-      viewYaw += dx * 0.012;
-      viewPitch = Math.max(-1.2, Math.min(1.2, viewPitch + dy * 0.012));
+      viewMat = matMul(rotXMat(dy * 0.013), matMul(rotYMat(dx * 0.013), viewMat));
       updateCubeButtonDots();
       drawCube();
     });
