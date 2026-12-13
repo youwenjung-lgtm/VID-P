@@ -1677,13 +1677,107 @@
       scrambleCube(getScrambleDepth());
     });
 
-    // 手指拖曳 360° 自由旋轉 3D 魔術方塊視角（無角度限制，可整顆翻轉讓黃面朝上）
+    // 24 種標準立體視角（放開時自動翻正到最近的面，並保留立體三面視角）
+    const BASE_TILT = matMul(rotXMat(0.45), rotYMat(-0.58));
+    function matTranspose(M) {
+      return [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+    }
+    function rotX90(sign) {
+      return sign > 0 ? [1,0,0, 0,0,-1, 0,1,0] : [1,0,0, 0,0,1, 0,-1,0];
+    }
+    function rotY90(sign) {
+      return sign > 0 ? [0,0,1, 0,1,0, -1,0,0] : [0,0,-1, 0,1,0, 1,0,0];
+    }
+    const CUBE_ORIENTATIONS_24 = (() => {
+      const list = [];
+      const seen = new Set();
+      const queue = [[1,0,0, 0,1,0, 0,0,1]];
+      const gens = [rotX90(1), rotX90(-1), rotY90(1), rotY90(-1)];
+      while (queue.length > 0) {
+        const m = queue.shift();
+        const key = m.join(",");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(m);
+        for (const g of gens) queue.push(matMul(g, m));
+      }
+      return list;
+    })();
+
+    function findClosestOrientation(mat) {
+      const unTilted = matMul(matTranspose(BASE_TILT), mat);
+      let best = CUBE_ORIENTATIONS_24[0];
+      let bestScore = -999;
+      for (const cand of CUBE_ORIENTATIONS_24) {
+        let score = 0;
+        for (let i = 0; i < 9; i++) score += unTilted[i] * cand[i];
+        if (score > bestScore) { bestScore = score; best = cand; }
+      }
+      return best;
+    }
+
+    function orthonormalizeMat(M) {
+      let r0 = [M[0], M[1], M[2]];
+      const len0 = Math.hypot(r0[0], r0[1], r0[2]) || 1;
+      r0 = [r0[0]/len0, r0[1]/len0, r0[2]/len0];
+
+      let r1 = [M[3], M[4], M[5]];
+      const dot01 = r1[0]*r0[0] + r1[1]*r0[1] + r1[2]*r0[2];
+      r1 = [r1[0] - dot01*r0[0], r1[1] - dot01*r0[1], r1[2] - dot01*r0[2]];
+      const len1 = Math.hypot(r1[0], r1[1], r1[2]) || 1;
+      r1 = [r1[0]/len1, r1[1]/len1, r1[2]/len1];
+
+      const r2 = [
+        r0[1]*r1[2] - r0[2]*r1[1],
+        r0[2]*r1[0] - r0[0]*r1[2],
+        r0[0]*r1[1] - r0[1]*r1[0]
+      ];
+      return [...r0, ...r1, ...r2];
+    }
+
+    let snapAnimId = null;
+    function animateViewSnap(targetViewMat) {
+      if (snapAnimId) cancelAnimationFrame(snapAnimId);
+      const startMat = [...viewMat];
+      const startTime = performance.now();
+      const duration = 180;
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const interp = startMat.map((v, i) => v + (targetViewMat[i] - v) * eased);
+        viewMat = t < 1 ? orthonormalizeMat(interp) : [...targetViewMat];
+        updateCubeButtonDots();
+        drawCube();
+        if (t < 1) {
+          snapAnimId = requestAnimationFrame(step);
+        } else {
+          snapAnimId = null;
+          if (!decoyScreen.classList.contains("hidden")) {
+            saveCubeState();
+          }
+        }
+      }
+      snapAnimId = requestAnimationFrame(step);
+    }
+
+    // 手指滑動翻面，放開時自動翻正並保留三面立體視角
     let dragOrbit = false;
     let lastOrbitX = 0, lastOrbitY = 0;
+    let totalDragX = 0, totalDragY = 0;
+    let dragStartOrient = null;
+
     cubeCanvas.addEventListener("pointerdown", (e) => {
+      if (snapAnimId) {
+        cancelAnimationFrame(snapAnimId);
+        snapAnimId = null;
+      }
       dragOrbit = true;
       lastOrbitX = e.clientX;
       lastOrbitY = e.clientY;
+      totalDragX = 0;
+      totalDragY = 0;
+      dragStartOrient = findClosestOrientation(viewMat);
       try { cubeCanvas.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cubeCanvas.addEventListener("pointermove", (e) => {
@@ -1692,16 +1786,26 @@
       const dy = e.clientY - lastOrbitY;
       lastOrbitX = e.clientX;
       lastOrbitY = e.clientY;
-      viewMat = matMul(rotXMat(dy * 0.013), matMul(rotYMat(dx * 0.013), viewMat));
+      totalDragX += dx;
+      totalDragY += dy;
+      viewMat = matMul(rotXMat(dy * 0.015), matMul(rotYMat(dx * 0.015), viewMat));
       updateCubeButtonDots();
       drawCube();
     });
     function finishOrbitDrag() {
       if (!dragOrbit) return;
       dragOrbit = false;
-      if (!decoyScreen.classList.contains("hidden")) {
-        saveCubeState();
+      let targetOrient = findClosestOrientation(viewMat);
+      const dist = Math.hypot(totalDragX, totalDragY);
+      // 若滑動距離夠明確（>= 26px）但還沒跨過 45°，依主要滑動方向翻轉 90°
+      if (dragStartOrient && targetOrient.join(",") === dragStartOrient.join(",") && dist >= 26) {
+        if (Math.abs(totalDragX) >= Math.abs(totalDragY)) {
+          targetOrient = matMul(rotY90(totalDragX > 0 ? 1 : -1), dragStartOrient);
+        } else {
+          targetOrient = matMul(rotX90(totalDragY < 0 ? -1 : 1), dragStartOrient);
+        }
       }
+      animateViewSnap(matMul(BASE_TILT, targetOrient));
     }
     cubeCanvas.addEventListener("pointerup", finishOrbitDrag);
     cubeCanvas.addEventListener("pointercancel", finishOrbitDrag);
