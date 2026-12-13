@@ -1141,6 +1141,7 @@
     // 動態 3D 魔術方塊機關鎖
     const CUBE_LOCK_KEY = "video_loop_cube_lock_v1";
     const CUBE_DEPTH_KEY = "video_loop_cube_depth_v1";
+    const CUBE_STATE_KEY = "video_loop_cube_state_v1";
     const decoyScreen = document.getElementById("decoyScreen");
     const lockSettingsModal = document.getElementById("lockSettingsModal");
     const scrambleDepthSelect = document.getElementById("scrambleDepthSelect");
@@ -1285,6 +1286,37 @@
       return true;
     }
 
+    function saveCubeState() {
+      try {
+        localStorage.setItem(CUBE_STATE_KEY, JSON.stringify({
+          cubelets,
+          moveHistory,
+          viewMat
+        }));
+      } catch (e) {}
+    }
+
+    function clearSavedCubeState() {
+      try { localStorage.removeItem(CUBE_STATE_KEY); } catch (e) {}
+    }
+
+    function loadSavedCubeState() {
+      try {
+        const raw = localStorage.getItem(CUBE_STATE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.cubelets) || parsed.cubelets.length !== 27) return false;
+        cubelets = parsed.cubelets;
+        moveHistory = Array.isArray(parsed.moveHistory) ? parsed.moveHistory : [];
+        if (Array.isArray(parsed.viewMat) && parsed.viewMat.length === 9) {
+          viewMat = parsed.viewMat;
+        }
+        return !isCubeSolved();
+      } catch (e) {
+        return false;
+      }
+    }
+
     function scrambleCube(depth) {
       createSolvedCube();
       const baseMoves = ["U", "D", "R", "L", "F", "B"];
@@ -1301,6 +1333,7 @@
       }
       // 確保打亂後不會剛好已還原
       if (isCubeSolved()) applyMoveInstant("R");
+      saveCubeState();
       cubeStatusText.textContent = "還原 6 面即可解鎖";
       cubeStatusText.style.color = "#60a5fa";
       drawCube();
@@ -1513,12 +1546,15 @@
           if (recordHistory) moveHistory.push(def);
           drawCube();
           if (isCubeSolved()) {
+            clearSavedCubeState();
             cubeStatusText.textContent = "🎉 解開了！正在開啟...";
             cubeStatusText.style.color = "#4ade80";
             setTimeout(() => {
               decoyScreen.classList.add("hidden");
               showToast("已解開魔術方塊");
             }, 350);
+          } else {
+            saveCubeState();
           }
         }
       }
@@ -1560,14 +1596,31 @@
       updateCubeButtonDots();
       drawCube();
     });
-    cubeCanvas.addEventListener("pointerup", () => { dragOrbit = false; });
-    cubeCanvas.addEventListener("pointercancel", () => { dragOrbit = false; });
+    function finishOrbitDrag() {
+      if (!dragOrbit) return;
+      dragOrbit = false;
+      if (!decoyScreen.classList.contains("hidden")) {
+        saveCubeState();
+      }
+    }
+    cubeCanvas.addEventListener("pointerup", finishOrbitDrag);
+    cubeCanvas.addEventListener("pointercancel", finishOrbitDrag);
 
-    function activateDecoyLock() {
+    function activateDecoyLock(forceNewScramble = false) {
       videoPlayer.pause();
       playerWrap.classList.remove("cinema-mode");
       cinemaBtn.textContent = "⛶";
-      scrambleCube(getScrambleDepth());
+      // 若已經在解魔方畫面且非強制重來，保留目前進度不重新打亂
+      if (!forceNewScramble && !decoyScreen.classList.contains("hidden")) {
+        return;
+      }
+      if (forceNewScramble || !loadSavedCubeState()) {
+        scrambleCube(getScrambleDepth());
+      } else {
+        cubeStatusText.textContent = "還原 6 面即可解鎖";
+        cubeStatusText.style.color = "#60a5fa";
+        drawCube();
+      }
       updateCubeButtonDots();
       decoyScreen.classList.remove("hidden");
     }
@@ -1596,7 +1649,7 @@
     });
     lockNowBtn.addEventListener("click", () => {
       lockSettingsModal.classList.add("hidden");
-      activateDecoyLock();
+      activateDecoyLock(true);
     });
 
     // 切換到背景、跳回主畫面或鎖定螢幕時，自動切換回魔術方塊
