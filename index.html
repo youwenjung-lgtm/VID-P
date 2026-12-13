@@ -663,10 +663,12 @@
 
       <div id="cubeBtnGrid">
         <div class="cube-ring-grid">
-          <!-- 上排：U / M' / U' -->
-          <button type="button" class="cube-move-btn" data-move="U"  style="grid-column:1; grid-row:1;">U</button>
-          <button type="button" class="cube-move-btn" data-move="M'" style="grid-column:2; grid-row:1; max-width:52px;">M'</button>
-          <button type="button" class="cube-move-btn" data-move="U'" style="grid-column:3; grid-row:1;">U'</button>
+          <!-- 上排（往內錯開）：U / M' / U' -->
+          <div style="grid-column:2; grid-row:1; display:grid; grid-template-columns:repeat(3, minmax(46px, 54px)); gap:8px; justify-content:center;">
+            <button type="button" class="cube-move-btn" data-move="U">U</button>
+            <button type="button" class="cube-move-btn" data-move="M'">M'</button>
+            <button type="button" class="cube-move-btn" data-move="U'">U'</button>
+          </div>
 
           <!-- 中上兩側：L' / R -->
           <button type="button" class="cube-move-btn" data-move="L'" style="grid-column:1; grid-row:2;">L'</button>
@@ -681,10 +683,12 @@
           <button type="button" class="cube-move-btn" data-move="L"  style="grid-column:1; grid-row:4;">L</button>
           <button type="button" class="cube-move-btn" data-move="R'" style="grid-column:3; grid-row:4;">R'</button>
 
-          <!-- 下排：D' / M / D -->
-          <button type="button" class="cube-move-btn" data-move="D'" style="grid-column:1; grid-row:5;">D'</button>
-          <button type="button" class="cube-move-btn" data-move="M"  style="grid-column:2; grid-row:5; max-width:52px;">M</button>
-          <button type="button" class="cube-move-btn" data-move="D"  style="grid-column:3; grid-row:5;">D</button>
+          <!-- 下排（往內錯開）：D' / M / D -->
+          <div style="grid-column:2; grid-row:5; display:grid; grid-template-columns:repeat(3, minmax(46px, 54px)); gap:8px; justify-content:center;">
+            <button type="button" class="cube-move-btn" data-move="D'">D'</button>
+            <button type="button" class="cube-move-btn" data-move="M">M</button>
+            <button type="button" class="cube-move-btn" data-move="D">D</button>
+          </div>
         </div>
 
         <!-- 底排六鍵：B / S' / F' / F / S / B' -->
