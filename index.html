@@ -7,9 +7,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="循環播放器" />
   <meta name="theme-color" content="#2563eb" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
   <title>本機影片循環播放器 v2</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -472,6 +469,28 @@
       flex-shrink: 0;
     }
     .cube-move-btn:active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    .cube-move-btn:disabled { opacity: 0.2; pointer-events: none; }
+    .cube-layer-bar {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .cube-layer-pill {
+      flex: 1;
+      height: 30px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .cube-layer-pill.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -635,7 +654,10 @@
   <div id="decoyScreen" class="decoy-screen hidden">
     <div class="decoy-card">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <span style="font-size:15px; font-weight:700; color:#f8fafc;">🧩 魔術方塊練習</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:15px; font-weight:700; color:#f8fafc;">🧩 魔術方塊練習</span>
+          <span id="cubeSizeBadge" style="font-size:11px; font-weight:600; color:#94a3b8; background:#0f172a; border:1px solid #334155; border-radius:6px; padding:1px 6px;">3×3</span>
+        </div>
         <span id="cubeStatusText" style="font-size:12px; font-weight:600; color:#60a5fa;">拖曳旋轉視角</span>
       </div>
 
@@ -676,6 +698,12 @@
         </div>
       </div>
 
+      <div id="cubeLayerBar" class="cube-layer-bar hidden">
+        <button type="button" class="cube-layer-pill active" data-layer-mode="outer">單外層</button>
+        <button type="button" class="cube-layer-pill" data-layer-mode="wide">雙層</button>
+        <button type="button" class="cube-layer-pill" data-layer-mode="inner">第2層</button>
+      </div>
+
       <div style="display:flex; gap:8px; margin-top:4px;">
         <button type="button" id="cubeUndoBtn" class="btn btn-subtle" style="flex:1;">↩ 退回一步</button>
         <button type="button" id="cubeRescrambleBtn" class="btn btn-subtle" style="flex:1;">🔀 重新打亂</button>
@@ -693,6 +721,15 @@
       <p style="margin:0; font-size:12px; color:#94a3b8;">
         開啟後，打開 App 或切到背景時會自動變成「3D 魔術方塊練習」畫面，<strong>把 6 面還原成同色就會自動解鎖</strong>！
       </p>
+      <div>
+        <label for="cubeSizeSelect" style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:5px;">魔方階數（幾乘幾）</label>
+        <select id="cubeSizeSelect" class="input-dark">
+          <option value="2">2 × 2（二階・快速好解）</option>
+          <option value="3" selected>3 × 3（經典三階）</option>
+          <option value="4">4 × 4（四階挑戰）</option>
+          <option value="5">5 × 5（五階高手）</option>
+        </select>
+      </div>
       <div>
         <label for="scrambleDepthSelect" style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:5px;">打亂步數（解鎖難度）</label>
         <select id="scrambleDepthSelect" class="input-dark">
@@ -1141,14 +1178,18 @@
     // 動態 3D 魔術方塊機關鎖
     const CUBE_LOCK_KEY = "video_loop_cube_lock_v1";
     const CUBE_DEPTH_KEY = "video_loop_cube_depth_v1";
+    const CUBE_SIZE_KEY = "video_loop_cube_size_v1";
     const CUBE_STATE_KEY = "video_loop_cube_state_v1";
     const decoyScreen = document.getElementById("decoyScreen");
     const lockSettingsModal = document.getElementById("lockSettingsModal");
+    const cubeSizeSelect = document.getElementById("cubeSizeSelect");
     const scrambleDepthSelect = document.getElementById("scrambleDepthSelect");
     const lockNowBtn = document.getElementById("lockNowBtn");
     const cubeCanvas = document.getElementById("cubeCanvas");
     const cubeCtx = cubeCanvas.getContext("2d");
     const cubeStatusText = document.getElementById("cubeStatusText");
+    const cubeSizeBadge = document.getElementById("cubeSizeBadge");
+    const cubeLayerBar = document.getElementById("cubeLayerBar");
 
     function isCubeLockEnabled() {
       try { return localStorage.getItem(CUBE_LOCK_KEY) === "1"; } catch (e) { return false; }
@@ -1162,6 +1203,16 @@
     function setScrambleDepth(d) {
       try { localStorage.setItem(CUBE_DEPTH_KEY, String(d)); } catch (e) {}
     }
+    function getSavedCubeSize() {
+      try {
+        const n = Number(localStorage.getItem(CUBE_SIZE_KEY));
+        return [2, 3, 4, 5].includes(n) ? n : 3;
+      } catch (e) { return 3; }
+    }
+    function setSavedCubeSize(n) {
+      const valid = [2, 3, 4, 5].includes(n) ? n : 3;
+      try { localStorage.setItem(CUBE_SIZE_KEY, String(valid)); } catch (e) {}
+    }
 
     // 3D 魔術方塊核心邏輯（柔和馬卡龍配色，護眼且六色好辨識）
     const FACE_COLORS = {
@@ -1174,9 +1225,11 @@
     };
     const INNER_COLOR = "#0f172a";
 
+    let cubeSize = getSavedCubeSize();
+    let cubeLayerMode = "outer";
     let cubelets = [];
     let moveHistory = [];
-    let activeAnim = null; // { axis, layer, targetAngle, currentAngle }
+    let activeAnim = null; // { axis, layers, targetAngle, currentAngle }
 
     // 3x3 視角旋轉矩陣（支援 360° 無限制翻轉，沒有上下角度卡死問題）
     function matMul(A, B) {
@@ -1198,32 +1251,54 @@
     }
     let viewMat = matMul(rotXMat(0.45), rotYMat(-0.58));
 
-    function createSolvedCube() {
+    function syncCubeControlUI() {
+      cubeSizeBadge.textContent = `${cubeSize}×${cubeSize}`;
+      if (cubeSize < 4) {
+        cubeLayerMode = "outer";
+        cubeLayerBar.classList.add("hidden");
+      } else {
+        cubeLayerBar.classList.remove("hidden");
+      }
+      cubeLayerBar.querySelectorAll(".cube-layer-pill").forEach((pill) => {
+        pill.classList.toggle("active", pill.getAttribute("data-layer-mode") === cubeLayerMode);
+      });
+      document.querySelectorAll("#cubeBtnGrid .cube-move-btn").forEach((btn) => {
+        const mv = btn.getAttribute("data-move");
+        const isMiddle = mv && (mv[0] === "M" || mv[0] === "E" || mv[0] === "S");
+        btn.disabled = cubeSize === 2 && isMiddle;
+      });
+    }
+
+    function createSolvedCube(size = getSavedCubeSize()) {
+      cubeSize = [2, 3, 4, 5].includes(size) ? size : 3;
       cubelets = [];
       moveHistory = [];
-      for (let x = -1; x <= 1; x++) {
-        for (let y = -1; y <= 1; y++) {
-          for (let z = -1; z <= 1; z++) {
+      const max = cubeSize - 1;
+      for (let ix = 0; ix < cubeSize; ix++) {
+        for (let iy = 0; iy < cubeSize; iy++) {
+          for (let iz = 0; iz < cubeSize; iz++) {
             cubelets.push({
-              x, y, z,
+              ix, iy, iz,
               colors: {
-                px: x === 1 ? FACE_COLORS.px : INNER_COLOR,
-                nx: x === -1 ? FACE_COLORS.nx : INNER_COLOR,
-                py: y === 1 ? FACE_COLORS.py : INNER_COLOR,
-                ny: y === -1 ? FACE_COLORS.ny : INNER_COLOR,
-                pz: z === 1 ? FACE_COLORS.pz : INNER_COLOR,
-                nz: z === -1 ? FACE_COLORS.nz : INNER_COLOR
+                px: ix === max ? FACE_COLORS.px : INNER_COLOR,
+                nx: ix === 0   ? FACE_COLORS.nx : INNER_COLOR,
+                py: iy === max ? FACE_COLORS.py : INNER_COLOR,
+                ny: iy === 0   ? FACE_COLORS.ny : INNER_COLOR,
+                pz: iz === max ? FACE_COLORS.pz : INNER_COLOR,
+                nz: iz === 0   ? FACE_COLORS.nz : INNER_COLOR
               }
             });
           }
         }
       }
+      syncCubeControlUI();
     }
 
-    function rotateVec90(x, y, z, axis, dir) {
-      if (axis === "y") return dir > 0 ? [-z, y, x] : [z, y, -x];
-      if (axis === "x") return dir > 0 ? [x, z, -y] : [x, -z, y];
-      return dir > 0 ? [y, -x, z] : [-y, x, z]; // z
+    function rotateVec90(ix, iy, iz, axis, dir) {
+      const max = cubeSize - 1;
+      if (axis === "y") return dir > 0 ? [max - iz, iy, ix] : [iz, iy, max - ix];
+      if (axis === "x") return dir > 0 ? [ix, iz, max - iy] : [ix, max - iz, iy];
+      return dir > 0 ? [iy, max - ix, iz] : [max - iy, ix, iz]; // z
     }
 
     function rotateFaceColors(c, axis, dir) {
@@ -1241,47 +1316,34 @@
       return n;
     }
 
-    const MOVE_DEF = {
-      "U":  { axis: "y", layer: 1,  dir: 1 },
-      "U'": { axis: "y", layer: 1,  dir: -1 },
-      "D":  { axis: "y", layer: -1, dir: -1 },
-      "D'": { axis: "y", layer: -1, dir: 1 },
-      "R":  { axis: "x", layer: 1,  dir: 1 },
-      "R'": { axis: "x", layer: 1,  dir: -1 },
-      "L":  { axis: "x", layer: -1, dir: -1 },
-      "L'": { axis: "x", layer: -1, dir: 1 },
-      "F":  { axis: "z", layer: 1,  dir: 1 },
-      "F'": { axis: "z", layer: 1,  dir: -1 },
-      "B":  { axis: "z", layer: -1, dir: -1 },
-      "B'": { axis: "z", layer: -1, dir: 1 }
-    };
-
-    function applyMoveInstant(moveName) {
-      const def = MOVE_DEF[moveName];
-      if (!def) return;
+    function applyDefInstant(d) {
+      const prop = "i" + d.axis;
       for (const cb of cubelets) {
-        if (cb[def.axis] === def.layer) {
-          const [nx, ny, nz] = rotateVec90(cb.x, cb.y, cb.z, def.axis, def.dir);
-          cb.x = nx; cb.y = ny; cb.z = nz;
-          cb.colors = rotateFaceColors(cb.colors, def.axis, def.dir);
+        if (d.layers.includes(cb[prop])) {
+          const [nx, ny, nz] = rotateVec90(cb.ix, cb.iy, cb.iz, d.axis, d.dir);
+          cb.ix = nx; cb.iy = ny; cb.iz = nz;
+          cb.colors = rotateFaceColors(cb.colors, d.axis, d.dir);
         }
       }
     }
 
     function isCubeSolved() {
+      const max = cubeSize - 1;
       const checks = [
-        { axis: "x", val: 1, key: "px" },
-        { axis: "x", val: -1, key: "nx" },
-        { axis: "y", val: 1, key: "py" },
-        { axis: "y", val: -1, key: "ny" },
-        { axis: "z", val: 1, key: "pz" },
-        { axis: "z", val: -1, key: "nz" }
+        { prop: "ix", val: max, key: "px" },
+        { prop: "ix", val: 0,   key: "nx" },
+        { prop: "iy", val: max, key: "py" },
+        { prop: "iy", val: 0,   key: "ny" },
+        { prop: "iz", val: max, key: "pz" },
+        { prop: "iz", val: 0,   key: "nz" }
       ];
       for (const ch of checks) {
         const faceStickers = cubelets
-          .filter((cb) => cb[ch.axis] === ch.val)
+          .filter((cb) => cb[ch.prop] === ch.val)
           .map((cb) => cb.colors[ch.key]);
-        if (faceStickers.some((col) => col !== faceStickers[0])) return false;
+        if (faceStickers.length === 0 || faceStickers.some((col) => col !== faceStickers[0])) {
+          return false;
+        }
       }
       return true;
     }
@@ -1289,6 +1351,7 @@
     function saveCubeState() {
       try {
         localStorage.setItem(CUBE_STATE_KEY, JSON.stringify({
+          cubeSize,
           cubelets,
           moveHistory,
           viewMat
@@ -1305,12 +1368,16 @@
         const raw = localStorage.getItem(CUBE_STATE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.cubelets) || parsed.cubelets.length !== 27) return false;
+        if (!parsed || ![2, 3, 4, 5].includes(parsed.cubeSize)) return false;
+        if (!Array.isArray(parsed.cubelets) || parsed.cubelets.length !== Math.pow(parsed.cubeSize, 3)) return false;
+        if (typeof parsed.cubelets[0].ix !== "number") return false;
+        cubeSize = parsed.cubeSize;
         cubelets = parsed.cubelets;
         moveHistory = Array.isArray(parsed.moveHistory) ? parsed.moveHistory : [];
         if (Array.isArray(parsed.viewMat) && parsed.viewMat.length === 9) {
           viewMat = parsed.viewMat;
         }
+        syncCubeControlUI();
         return !isCubeSolved();
       } catch (e) {
         return false;
@@ -1318,21 +1385,30 @@
     }
 
     function scrambleCube(depth) {
-      createSolvedCube();
-      const baseMoves = ["U", "D", "R", "L", "F", "B"];
+      createSolvedCube(getSavedCubeSize());
+      const axes = ["x", "y", "z"];
+      const max = cubeSize - 1;
       let lastAxis = "";
       let count = 0;
       while (count < depth) {
-        const m = baseMoves[Math.floor(Math.random() * baseMoves.length)];
-        const axis = MOVE_DEF[m].axis;
+        const axis = axes[Math.floor(Math.random() * axes.length)];
         if (axis === lastAxis) continue;
         lastAxis = axis;
-        const fullMove = Math.random() < 0.5 ? m : m + "'";
-        applyMoveInstant(fullMove);
+        let layerIdx;
+        if (cubeSize >= 4) {
+          const choices = [0, 1, max - 1, max];
+          layerIdx = choices[Math.floor(Math.random() * choices.length)];
+        } else {
+          layerIdx = Math.random() < 0.5 ? 0 : max;
+        }
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        applyDefInstant({ axis, layers: [layerIdx], dir });
         count += 1;
       }
       // 確保打亂後不會剛好已還原
-      if (isCubeSolved()) applyMoveInstant("R");
+      if (isCubeSolved()) {
+        applyDefInstant({ axis: "x", layers: [max], dir: 1 });
+      }
       saveCubeState();
       cubeStatusText.textContent = "還原 6 面即可解鎖";
       cubeStatusText.style.color = "#60a5fa";
@@ -1371,24 +1447,36 @@
       cubeCtx.clearRect(0, 0, w, h);
 
       const facesToDraw = [];
-      const half = 0.46;
+      const unit = 3 / cubeSize;
+      const half = 0.46 * unit;
+      const offset = (cubeSize - 1) / 2;
+      const max = cubeSize - 1;
+
       const localFaces = [
-        { key: "px", n: [1,0,0],  verts: [[half,-half,-half],[half,half,-half],[half,half,half],[half,-half,half]] },
-        { key: "nx", n: [-1,0,0], verts: [[-half,-half,half],[-half,half,half],[-half,half,-half],[-half,-half,-half]] },
-        { key: "py", n: [0,1,0],  verts: [[-half,half,half],[half,half,half],[half,half,-half],[-half,half,-half]] },
-        { key: "ny", n: [0,-1,0], verts: [[-half,-half,-half],[half,-half,-half],[half,-half,half],[-half,-half,half]] },
-        { key: "pz", n: [0,0,1],  verts: [[-half,-half,half],[half,-half,half],[half,half,half],[-half,half,half]] },
-        { key: "nz", n: [0,0,-1], verts: [[half,-half,-half],[-half,-half,-half],[-half,half,-half],[half,half,-half]] }
+        { key: "px", verts: [[half,-half,-half],[half,half,-half],[half,half,half],[half,-half,half]] },
+        { key: "nx", verts: [[-half,-half,half],[-half,half,half],[-half,half,-half],[-half,-half,-half]] },
+        { key: "py", verts: [[-half,half,half],[half,half,half],[half,half,-half],[-half,half,-half]] },
+        { key: "ny", verts: [[-half,-half,-half],[half,-half,-half],[half,-half,half],[-half,-half,half]] },
+        { key: "pz", verts: [[-half,-half,half],[half,-half,half],[half,half,half],[-half,half,half]] },
+        { key: "nz", verts: [[half,-half,-half],[-half,-half,-half],[-half,half,-half],[half,half,-half]] }
       ];
 
       for (const cb of cubelets) {
-        const isAnimatingCubelet = activeAnim && cb[activeAnim.axis] === activeAnim.layer;
+        // 跳過完全埋在內部的方塊以提升 4x4/5x5 繪製效能
+        if (cb.ix > 0 && cb.ix < max && cb.iy > 0 && cb.iy < max && cb.iz > 0 && cb.iz < max) {
+          continue;
+        }
+        const cx = (cb.ix - offset) * unit;
+        const cy = (cb.iy - offset) * unit;
+        const cz = (cb.iz - offset) * unit;
+        const animProp = activeAnim ? ("i" + activeAnim.axis) : "";
+        const isAnimatingCubelet = activeAnim && activeAnim.layers.includes(cb[animProp]);
         const savedAnim = activeAnim;
         if (!isAnimatingCubelet) activeAnim = null;
 
         for (const lf of localFaces) {
           const col = cb.colors[lf.key];
-          const pts = lf.verts.map(([vx, vy, vz]) => rotatePoint3D(cb.x + vx, cb.y + vy, cb.z + vz));
+          const pts = lf.verts.map(([vx, vy, vz]) => rotatePoint3D(cx + vx, cy + vy, cz + vz));
           // 計算面中心深度與法向量朝向
           const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
           const ax = pts[1][0] - pts[0][0], ay = pts[1][1] - pts[0][1];
@@ -1405,6 +1493,7 @@
 
       const scale = 235;
       const camDist = 6.2;
+      const strokeW = cubeSize >= 5 ? 1.1 : (cubeSize === 4 ? 1.3 : 1.6);
       for (const f of facesToDraw) {
         cubeCtx.beginPath();
         f.pts.forEach(([px, py, pz], idx) => {
@@ -1417,7 +1506,7 @@
         cubeCtx.closePath();
         cubeCtx.fillStyle = f.col;
         cubeCtx.fill();
-        cubeCtx.lineWidth = 1.6;
+        cubeCtx.lineWidth = strokeW;
         cubeCtx.strokeStyle = "#1e293b";
         cubeCtx.stroke();
       }
@@ -1491,20 +1580,36 @@
 
       // 中間層 M (同 L)、E (同 D)、S (同 F)
       if (base === "M" || base === "E" || base === "S") {
+        if (cubeSize === 2) return null;
         const refFace = base === "M" ? map.L : (base === "E" ? map.D : map.F);
         const fDef = WORLD_FACE_DEF[refFace];
+        let midLayers;
+        if (cubeSize === 3) midLayers = [1];
+        else if (cubeSize === 4) midLayers = [1, 2];
+        else midLayers = [2];
         return {
           axis: fDef.axis,
-          layer: 0,
+          layers: midLayers,
           dir: isPrime ? -fDef.dir : fDef.dir
         };
       }
 
       const faceKey = map[base];
       const fDef = WORLD_FACE_DEF[faceKey];
+      const outerIdx = fDef.layer > 0 ? cubeSize - 1 : 0;
+      const innerIdx = fDef.layer > 0 ? cubeSize - 2 : 1;
+      let layers;
+      if (cubeSize < 4 || cubeLayerMode === "outer") {
+        layers = [outerIdx];
+      } else if (cubeLayerMode === "wide") {
+        layers = [outerIdx, innerIdx];
+      } else {
+        layers = [innerIdx];
+      }
+
       return {
         axis: fDef.axis,
-        layer: fDef.layer,
+        layers,
         dir: isPrime ? -fDef.dir : fDef.dir
       };
     }
@@ -1514,24 +1619,12 @@
       const def = typeof moveDefOrName === "string"
         ? resolveMoveForCurrentView(moveDefOrName)
         : moveDefOrName;
-      if (!def) return;
-
-
+      if (!def || !Array.isArray(def.layers) || def.layers.length === 0) return;
 
       const targetAngle = def.dir * (Math.PI / 2);
-      activeAnim = { axis: def.axis, layer: def.layer, targetAngle, currentAngle: 0 };
+      activeAnim = { axis: def.axis, layers: def.layers, targetAngle, currentAngle: 0 };
       const start = performance.now();
       const duration = 150;
-
-      function applyDefInstant(d) {
-        for (const cb of cubelets) {
-          if (cb[d.axis] === d.layer) {
-            const [nx, ny, nz] = rotateVec90(cb.x, cb.y, cb.z, d.axis, d.dir);
-            cb.x = nx; cb.y = ny; cb.z = nz;
-            cb.colors = rotateFaceColors(cb.colors, d.axis, d.dir);
-          }
-        }
-      }
 
       function step(now) {
         const t = Math.min(1, (now - start) / duration);
@@ -1561,15 +1654,22 @@
       requestAnimationFrame(step);
     }
 
+    cubeLayerBar.addEventListener("click", (e) => {
+      const pill = e.target.closest("button[data-layer-mode]");
+      if (!pill) return;
+      cubeLayerMode = pill.getAttribute("data-layer-mode") || "outer";
+      syncCubeControlUI();
+    });
+
     document.getElementById("cubeBtnGrid").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-move]");
-      if (btn) triggerCubeMove(btn.getAttribute("data-move"), true);
+      if (btn && !btn.disabled) triggerCubeMove(btn.getAttribute("data-move"), true);
     });
 
     document.getElementById("cubeUndoBtn").addEventListener("click", () => {
       if (activeAnim || moveHistory.length === 0) return;
       const lastDef = moveHistory.pop();
-      triggerCubeMove({ axis: lastDef.axis, layer: lastDef.layer, dir: -lastDef.dir }, false);
+      triggerCubeMove({ axis: lastDef.axis, layers: lastDef.layers, dir: -lastDef.dir }, false);
     });
 
     document.getElementById("cubeRescrambleBtn").addEventListener("click", () => {
@@ -1627,6 +1727,7 @@
 
     // 機關鎖設定視窗
     document.getElementById("openLockModalBtn").addEventListener("click", () => {
+      cubeSizeSelect.value = String(getSavedCubeSize());
       scrambleDepthSelect.value = String(getScrambleDepth());
       lockNowBtn.classList.toggle("hidden", !isCubeLockEnabled());
       lockSettingsModal.classList.remove("hidden");
@@ -1635,11 +1736,17 @@
       lockSettingsModal.classList.add("hidden");
     });
     document.getElementById("enableCubeLockBtn").addEventListener("click", () => {
+      const prevSize = getSavedCubeSize();
+      const newSize = Number(cubeSizeSelect.value) || 3;
+      setSavedCubeSize(newSize);
       setScrambleDepth(Number(scrambleDepthSelect.value) || 3);
+      if (newSize !== prevSize) {
+        clearSavedCubeState();
+      }
       setCubeLockEnabled(true);
       lockNowBtn.classList.remove("hidden");
       lockSettingsModal.classList.add("hidden");
-      showToast("已啟用魔術方塊機關鎖！");
+      showToast(`已啟用 ${newSize}×${newSize} 魔術方塊機關鎖！`);
     });
     document.getElementById("disableCubeLockBtn").addEventListener("click", () => {
       setCubeLockEnabled(false);
@@ -1648,6 +1755,9 @@
       showToast("已關閉魔術方塊機關鎖");
     });
     lockNowBtn.addEventListener("click", () => {
+      const newSize = Number(cubeSizeSelect.value) || 3;
+      setSavedCubeSize(newSize);
+      setScrambleDepth(Number(scrambleDepthSelect.value) || 3);
       lockSettingsModal.classList.add("hidden");
       activateDecoyLock(true);
     });
@@ -1672,21 +1782,6 @@
 
     if (isCubeLockEnabled()) {
       activateDecoyLock();
-    }
-
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
-
-    renderPlaylist();
-  </script>
-
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
     }
 
     renderPlaylist();
