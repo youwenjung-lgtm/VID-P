@@ -870,7 +870,9 @@
       videoPlayer.src = track.url;
       videoPlayer.load();
       videoPlayer.playbackRate = currentSpeed;
-      if (autoPlay) {
+      if (isDecoyLocked()) {
+        enforceLockSilence();
+      } else if (autoPlay) {
         videoPlayer.play().catch(() => {});
       }
       renderPlaylist();
@@ -1147,7 +1149,16 @@
       return `${m}:${String(s).padStart(2, "0")}`;
     }
 
-    videoPlayer.addEventListener("play", () => { playPauseBtn.textContent = "⏸"; });
+    videoPlayer.addEventListener("play", () => {
+      if (isDecoyLocked()) {
+        enforceLockSilence();
+        return;
+      }
+      playPauseBtn.textContent = "⏸";
+    });
+    videoPlayer.addEventListener("playing", () => {
+      if (isDecoyLocked()) enforceLockSilence();
+    });
     videoPlayer.addEventListener("pause", () => { playPauseBtn.textContent = "▶"; });
     videoPlayer.addEventListener("timeupdate", () => {
       const dur = videoPlayer.duration || 0;
@@ -1194,6 +1205,22 @@
     const cubeStatusText = document.getElementById("cubeStatusText");
     const cubeSizeBadge = document.getElementById("cubeSizeBadge");
     const cubeLayerBar = document.getElementById("cubeLayerBar");
+    let wasMutedBeforeLock = null;
+
+    function isDecoyLocked() {
+      return !decoyScreen.classList.contains("hidden");
+    }
+
+    function enforceLockSilence() {
+      if (!isDecoyLocked()) return;
+      if (wasMutedBeforeLock === null) {
+        wasMutedBeforeLock = videoPlayer.muted;
+      }
+      videoPlayer.muted = true;
+      if (!videoPlayer.paused) {
+        videoPlayer.pause();
+      }
+    }
 
     function isCubeLockEnabled() {
       try { return localStorage.getItem(CUBE_LOCK_KEY) === "1"; } catch (e) { return false; }
@@ -1648,6 +1675,11 @@
             cubeStatusText.style.color = "#4ade80";
             setTimeout(() => {
               decoyScreen.classList.add("hidden");
+              if (wasMutedBeforeLock !== null) {
+                videoPlayer.muted = wasMutedBeforeLock;
+                muteBtn.textContent = videoPlayer.muted ? "🔇" : "🔊";
+                wasMutedBeforeLock = null;
+              }
               showToast("已解開魔術方塊");
             }, 350);
           } else {
@@ -1815,6 +1847,10 @@
     cubeCanvas.addEventListener("pointercancel", finishOrbitDrag);
 
     function activateDecoyLock(forceNewScramble = false) {
+      if (wasMutedBeforeLock === null) {
+        wasMutedBeforeLock = videoPlayer.muted;
+      }
+      videoPlayer.muted = true;
       videoPlayer.pause();
       playerWrap.classList.remove("cinema-mode");
       cinemaBtn.textContent = "⛶";
@@ -1881,12 +1917,22 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") {
         handleBackgroundLock();
-      } else if (isPickingFiles) {
-        setTimeout(() => { isPickingFiles = false; }, 600);
+      } else {
+        if (isPickingFiles) {
+          setTimeout(() => { isPickingFiles = false; }, 600);
+        }
+        enforceLockSilence();
       }
     });
 
     window.addEventListener("pagehide", handleBackgroundLock);
+    window.addEventListener("pageshow", enforceLockSilence);
+    window.addEventListener("focus", enforceLockSilence);
+    window.addEventListener("blur", () => {
+      if (!isPickingFiles && isCubeLockEnabled()) {
+        handleBackgroundLock();
+      }
+    });
 
     if (isCubeLockEnabled()) {
       activateDecoyLock();
